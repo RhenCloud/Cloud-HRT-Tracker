@@ -2,8 +2,12 @@
 export {}
 declare global {
   const $fetch: typeof import('../fetch').$fetch
+  const DEFAULT_TIME_ZONE: typeof import('../../app/utils/timezone').DEFAULT_TIME_ZONE
   const abortNavigation: typeof import('../../node_modules/nuxt/dist/app/composables/router').abortNavigation
+  const addCalendarDays: typeof import('../../app/utils/timezone').addCalendarDays
   const addRouteMiddleware: typeof import('../../node_modules/nuxt/dist/app/composables/router').addRouteMiddleware
+  const calendarDateIn: typeof import('../../app/utils/timezone').calendarDateIn
+  const calendarDaysBetween: typeof import('../../app/utils/timezone').calendarDaysBetween
   const callOnce: typeof import('../../node_modules/nuxt/dist/app/composables/once').callOnce
   const cancelIdleCallback: typeof import('../../node_modules/nuxt/dist/app/compat/idle-callback').cancelIdleCallback
   const clearError: typeof import('../../node_modules/nuxt/dist/app/composables/error').clearError
@@ -14,6 +18,7 @@ declare global {
   const createUseAsyncData: typeof import('../../node_modules/nuxt/dist/app/composables/asyncData').createUseAsyncData
   const createUseFetch: typeof import('../../node_modules/nuxt/dist/app/composables/fetch').createUseFetch
   const customRef: typeof import('../../node_modules/vue').customRef
+  const dayKeyIn: typeof import('../../app/utils/timezone').dayKeyIn
   const defineAppConfig: typeof import('../../node_modules/nuxt/dist/app/nuxt').defineAppConfig
   const defineAsyncComponent: typeof import('../../node_modules/vue').defineAsyncComponent
   const defineComponent: typeof import('../../node_modules/vue').defineComponent
@@ -30,6 +35,8 @@ declare global {
   const defineShortcuts: typeof import('../../node_modules/@nuxt/ui/dist/runtime/composables/defineShortcuts').defineShortcuts
   const defineUseAsyncDataAddon: typeof import('../../node_modules/nuxt/dist/app/composables/addons').defineUseAsyncDataAddon
   const defineUseFetchAddon: typeof import('../../node_modules/nuxt/dist/app/composables/addons').defineUseFetchAddon
+  const deviceTimeContext: typeof import('../../app/utils/timezone').deviceTimeContext
+  const deviceTimeZone: typeof import('../../app/utils/timezone').deviceTimeZone
   const effect: typeof import('../../node_modules/vue').effect
   const effectScope: typeof import('../../node_modules/vue').effectScope
   const extendLocale: typeof import('../../node_modules/@nuxt/ui/dist/runtime/composables/defineLocale').extendLocale
@@ -49,6 +56,7 @@ declare global {
   const isReadonly: typeof import('../../node_modules/vue').isReadonly
   const isRef: typeof import('../../node_modules/vue').isRef
   const isShallow: typeof import('../../node_modules/vue').isShallow
+  const isTimeZone: typeof import('../../app/utils/timezone').isTimeZone
   const isVue2: typeof import('../../node_modules/nuxt/dist/app/compat/vue-demi').isVue2
   const isVue3: typeof import('../../node_modules/nuxt/dist/app/compat/vue-demi').isVue3
   const loadPayload: typeof import('../../node_modules/nuxt/dist/app/composables/payload').loadPayload
@@ -73,6 +81,9 @@ declare global {
   const onUnmounted: typeof import('../../node_modules/vue').onUnmounted
   const onUpdated: typeof import('../../node_modules/vue').onUpdated
   const onWatcherCleanup: typeof import('../../node_modules/vue').onWatcherCleanup
+  const originalTimeLabel: typeof import('../../app/utils/timezone').originalTimeLabel
+  const parseCalendarDate: typeof import('../../app/utils/timezone').parseCalendarDate
+  const parseLocalInstant: typeof import('../../app/utils/timezone').parseLocalInstant
   const prefetchComponents: typeof import('../../node_modules/nuxt/dist/app/composables/preload').prefetchComponents
   const preloadComponents: typeof import('../../node_modules/nuxt/dist/app/composables/preload').preloadComponents
   const preloadPayload: typeof import('../../node_modules/nuxt/dist/app/composables/payload').preloadPayload
@@ -82,6 +93,7 @@ declare global {
   const proxyRefs: typeof import('../../node_modules/vue').proxyRefs
   const reactive: typeof import('../../node_modules/vue').reactive
   const readonly: typeof import('../../node_modules/vue').readonly
+  const recordInstant: typeof import('../../app/utils/timezone').recordInstant
   const ref: typeof import('../../node_modules/vue').ref
   const refreshCookie: typeof import('../../node_modules/nuxt/dist/app/composables/cookie').refreshCookie
   const refreshNuxtData: typeof import('../../node_modules/nuxt/dist/app/composables/asyncData').refreshNuxtData
@@ -199,6 +211,8 @@ declare global {
   const useToast: typeof import('../../node_modules/@nuxt/ui/dist/runtime/composables/useToast').useToast
   const useTour: typeof import('../../node_modules/@nuxt/ui/dist/runtime/composables/useTour').useTour
   const useTransitionState: typeof import('../../node_modules/vue').useTransitionState
+  const utcOffsetMinutes: typeof import('../../app/utils/timezone').utcOffsetMinutes
+  const wallClockIn: typeof import('../../app/utils/timezone').wallClockIn
   const watch: typeof import('../../node_modules/vue').watch
   const watchEffect: typeof import('../../node_modules/vue').watchEffect
   const watchPostEffect: typeof import('../../node_modules/vue').watchPostEffect
@@ -209,6 +223,8 @@ declare global {
   const withMemo: typeof import('../../node_modules/vue').withMemo
   const withModifiers: typeof import('../../node_modules/vue').withModifiers
   const withScopeId: typeof import('../../node_modules/vue').withScopeId
+  const withUtcTime: typeof import('../../app/utils/timezone').withUtcTime
+  const zonedTimeToEpoch: typeof import('../../app/utils/timezone').zonedTimeToEpoch
 }
 // for type re-export
 declare global {
@@ -224,14 +240,22 @@ declare global {
   export type { PageMeta } from '../../node_modules/nuxt/dist/app/composables/pages'
   // @ts-ignore
   import('../../node_modules/nuxt/dist/app/composables/pages')
+  // @ts-ignore
+  export type { WallClock, TimeContext } from '../../app/utils/timezone'
+  // @ts-ignore
+  import('../../app/utils/timezone')
 }
 // for vue template auto import
 import { UnwrapRef } from 'vue'
 declare module 'vue' {
   interface ComponentCustomProperties {
     readonly $fetch: UnwrapRef<typeof import('../fetch')['$fetch']>
+    readonly DEFAULT_TIME_ZONE: UnwrapRef<typeof import('../../app/utils/timezone')['DEFAULT_TIME_ZONE']>
     readonly abortNavigation: UnwrapRef<typeof import('../../node_modules/nuxt/dist/app/composables/router')['abortNavigation']>
+    readonly addCalendarDays: UnwrapRef<typeof import('../../app/utils/timezone')['addCalendarDays']>
     readonly addRouteMiddleware: UnwrapRef<typeof import('../../node_modules/nuxt/dist/app/composables/router')['addRouteMiddleware']>
+    readonly calendarDateIn: UnwrapRef<typeof import('../../app/utils/timezone')['calendarDateIn']>
+    readonly calendarDaysBetween: UnwrapRef<typeof import('../../app/utils/timezone')['calendarDaysBetween']>
     readonly callOnce: UnwrapRef<typeof import('../../node_modules/nuxt/dist/app/composables/once')['callOnce']>
     readonly cancelIdleCallback: UnwrapRef<typeof import('../../node_modules/nuxt/dist/app/compat/idle-callback')['cancelIdleCallback']>
     readonly clearError: UnwrapRef<typeof import('../../node_modules/nuxt/dist/app/composables/error')['clearError']>
@@ -242,6 +266,7 @@ declare module 'vue' {
     readonly createUseAsyncData: UnwrapRef<typeof import('../../node_modules/nuxt/dist/app/composables/asyncData')['createUseAsyncData']>
     readonly createUseFetch: UnwrapRef<typeof import('../../node_modules/nuxt/dist/app/composables/fetch')['createUseFetch']>
     readonly customRef: UnwrapRef<typeof import('../../node_modules/vue')['customRef']>
+    readonly dayKeyIn: UnwrapRef<typeof import('../../app/utils/timezone')['dayKeyIn']>
     readonly defineAppConfig: UnwrapRef<typeof import('../../node_modules/nuxt/dist/app/nuxt')['defineAppConfig']>
     readonly defineAsyncComponent: UnwrapRef<typeof import('../../node_modules/vue')['defineAsyncComponent']>
     readonly defineComponent: UnwrapRef<typeof import('../../node_modules/vue')['defineComponent']>
@@ -258,6 +283,8 @@ declare module 'vue' {
     readonly defineShortcuts: UnwrapRef<typeof import('../../node_modules/@nuxt/ui/dist/runtime/composables/defineShortcuts')['defineShortcuts']>
     readonly defineUseAsyncDataAddon: UnwrapRef<typeof import('../../node_modules/nuxt/dist/app/composables/addons')['defineUseAsyncDataAddon']>
     readonly defineUseFetchAddon: UnwrapRef<typeof import('../../node_modules/nuxt/dist/app/composables/addons')['defineUseFetchAddon']>
+    readonly deviceTimeContext: UnwrapRef<typeof import('../../app/utils/timezone')['deviceTimeContext']>
+    readonly deviceTimeZone: UnwrapRef<typeof import('../../app/utils/timezone')['deviceTimeZone']>
     readonly effect: UnwrapRef<typeof import('../../node_modules/vue')['effect']>
     readonly effectScope: UnwrapRef<typeof import('../../node_modules/vue')['effectScope']>
     readonly extendLocale: UnwrapRef<typeof import('../../node_modules/@nuxt/ui/dist/runtime/composables/defineLocale')['extendLocale']>
@@ -277,6 +304,7 @@ declare module 'vue' {
     readonly isReadonly: UnwrapRef<typeof import('../../node_modules/vue')['isReadonly']>
     readonly isRef: UnwrapRef<typeof import('../../node_modules/vue')['isRef']>
     readonly isShallow: UnwrapRef<typeof import('../../node_modules/vue')['isShallow']>
+    readonly isTimeZone: UnwrapRef<typeof import('../../app/utils/timezone')['isTimeZone']>
     readonly isVue2: UnwrapRef<typeof import('../../node_modules/nuxt/dist/app/compat/vue-demi')['isVue2']>
     readonly isVue3: UnwrapRef<typeof import('../../node_modules/nuxt/dist/app/compat/vue-demi')['isVue3']>
     readonly loadPayload: UnwrapRef<typeof import('../../node_modules/nuxt/dist/app/composables/payload')['loadPayload']>
@@ -301,6 +329,9 @@ declare module 'vue' {
     readonly onUnmounted: UnwrapRef<typeof import('../../node_modules/vue')['onUnmounted']>
     readonly onUpdated: UnwrapRef<typeof import('../../node_modules/vue')['onUpdated']>
     readonly onWatcherCleanup: UnwrapRef<typeof import('../../node_modules/vue')['onWatcherCleanup']>
+    readonly originalTimeLabel: UnwrapRef<typeof import('../../app/utils/timezone')['originalTimeLabel']>
+    readonly parseCalendarDate: UnwrapRef<typeof import('../../app/utils/timezone')['parseCalendarDate']>
+    readonly parseLocalInstant: UnwrapRef<typeof import('../../app/utils/timezone')['parseLocalInstant']>
     readonly prefetchComponents: UnwrapRef<typeof import('../../node_modules/nuxt/dist/app/composables/preload')['prefetchComponents']>
     readonly preloadComponents: UnwrapRef<typeof import('../../node_modules/nuxt/dist/app/composables/preload')['preloadComponents']>
     readonly preloadPayload: UnwrapRef<typeof import('../../node_modules/nuxt/dist/app/composables/payload')['preloadPayload']>
@@ -310,6 +341,7 @@ declare module 'vue' {
     readonly proxyRefs: UnwrapRef<typeof import('../../node_modules/vue')['proxyRefs']>
     readonly reactive: UnwrapRef<typeof import('../../node_modules/vue')['reactive']>
     readonly readonly: UnwrapRef<typeof import('../../node_modules/vue')['readonly']>
+    readonly recordInstant: UnwrapRef<typeof import('../../app/utils/timezone')['recordInstant']>
     readonly ref: UnwrapRef<typeof import('../../node_modules/vue')['ref']>
     readonly refreshCookie: UnwrapRef<typeof import('../../node_modules/nuxt/dist/app/composables/cookie')['refreshCookie']>
     readonly refreshNuxtData: UnwrapRef<typeof import('../../node_modules/nuxt/dist/app/composables/asyncData')['refreshNuxtData']>
@@ -427,6 +459,8 @@ declare module 'vue' {
     readonly useToast: UnwrapRef<typeof import('../../node_modules/@nuxt/ui/dist/runtime/composables/useToast')['useToast']>
     readonly useTour: UnwrapRef<typeof import('../../node_modules/@nuxt/ui/dist/runtime/composables/useTour')['useTour']>
     readonly useTransitionState: UnwrapRef<typeof import('../../node_modules/vue')['useTransitionState']>
+    readonly utcOffsetMinutes: UnwrapRef<typeof import('../../app/utils/timezone')['utcOffsetMinutes']>
+    readonly wallClockIn: UnwrapRef<typeof import('../../app/utils/timezone')['wallClockIn']>
     readonly watch: UnwrapRef<typeof import('../../node_modules/vue')['watch']>
     readonly watchEffect: UnwrapRef<typeof import('../../node_modules/vue')['watchEffect']>
     readonly watchPostEffect: UnwrapRef<typeof import('../../node_modules/vue')['watchPostEffect']>
@@ -437,5 +471,7 @@ declare module 'vue' {
     readonly withMemo: UnwrapRef<typeof import('../../node_modules/vue')['withMemo']>
     readonly withModifiers: UnwrapRef<typeof import('../../node_modules/vue')['withModifiers']>
     readonly withScopeId: UnwrapRef<typeof import('../../node_modules/vue')['withScopeId']>
+    readonly withUtcTime: UnwrapRef<typeof import('../../app/utils/timezone')['withUtcTime']>
+    readonly zonedTimeToEpoch: UnwrapRef<typeof import('../../app/utils/timezone')['zonedTimeToEpoch']>
   }
 }
