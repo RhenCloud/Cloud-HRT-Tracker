@@ -109,7 +109,7 @@ Config file locations, for reference: `claude_desktop_config.json` (Claude Deskt
 
 ## The tools
 
-Nineteen, grouped by what they touch. Every one is described for an agent to choose from,
+Twenty-one, grouped by what they touch. Every one is described for an agent to choose from,
 and `hrt_reference` exists so an agent can learn the vocabulary — and the whole surface,
 because it returns its own catalogue — before writing anything.
 
@@ -157,6 +157,8 @@ estimated background added once to the curve. `hrt_list_labs` returns each lab's
 | `hrt_add_journal_entry` | `note, at, id?` | The created journal entry |
 | `hrt_add_dose_template` | `name, route, ester, dose_mg, extras?` | The saved template |
 | `hrt_update_settings` | any setting field | The updated settings |
+| `hrt_update_record_time` | `kind, record_id, at` | The re-timed record |
+| `hrt_adjust_med_plan_reminder` | `plan_id` plus one of `at`, `offset_minutes`, `restore: true`; `reanchor?` | The adjusted plan |
 | `hrt_delete_record` | `kind, id` | Confirmation |
 
 **A lab result carries an analyte, not just a unit.** Send `analyte: "E2"` or `"T"` whenever

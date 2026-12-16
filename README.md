@@ -221,7 +221,7 @@ Web 应用、Android 应用、MCP 服务端共用一套「应用内核」，云�
 }
 ```
 
-**19 个工具**，覆盖读写两侧；原始用药/化验读取只暴露最近 7 天，完整历史请用 Web 端：
+**21 个工具**，覆盖读写两侧；原始用药/化验读取只暴露最近 7 天，完整历史请用 Web 端：
 
 | 读取 | 写入 / 管理 |
 |---|---|
@@ -234,7 +234,8 @@ Web 应用、Android 应用、MCP 服务端共用一套「应用内核」，云�
 | `hrt_check_advisories` | `hrt_create_share` |
 | `hrt_med_plan_status` | `hrt_list_shares` |
 | `hrt_get_settings` | `hrt_revoke_share` |
-| `hrt_reference` | |
+| `hrt_reference` | `hrt_update_record_time` |
+| | `hrt_adjust_med_plan_reminder` |
 
 工具**清单**可匿名读取（只有 schema），**调用**一律需要令牌。令牌可撤销、可过期；改密码会终止全部令牌。
 

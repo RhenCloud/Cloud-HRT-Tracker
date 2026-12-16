@@ -105,11 +105,15 @@ check('server/MCP.md states the current number and no stale one', () => {
     ];
     const word = words[served.length - 10];
     assert.ok(word, `no number word for ${served.length} tools; extend the list in this script`);
-    assert.ok(new RegExp(`\\b${word}\\b`, 'i').test(doc), `MCP.md should say "${word}"`);
+    // The boundary after the word must not be a hyphen: "twenty" is a
+    // word-boundaried substring of "twenty-one", so a plain \b match would
+    // read the correct count as a stale one the moment the surface passes 20.
+    const exact = (w) => new RegExp(`\\b${w}(?!-)\\b`, 'i');
+    assert.ok(exact(word).test(doc), `MCP.md should say "${word}"`);
     for (const other of words) {
         if (other === word) continue;
         assert.ok(
-            !new RegExp(`\\b${other}\\b`, 'i').test(doc),
+            !exact(other).test(doc),
             `MCP.md still states the stale count "${other}"`,
         );
     }

@@ -271,7 +271,7 @@ it in your client's config:
 }
 ```
 
-**19 tools**, covering both read and write; raw dose/lab reads are limited to the last 7 days, with full history in the web app:
+**21 tools**, covering both read and write; raw dose/lab reads are limited to the last 7 days, with full history in the web app:
 
 | Read | Write / manage |
 |---|---|
@@ -284,7 +284,8 @@ it in your client's config:
 | `hrt_check_advisories` | `hrt_create_share` |
 | `hrt_med_plan_status` | `hrt_list_shares` |
 | `hrt_get_settings` | `hrt_revoke_share` |
-| `hrt_reference` | |
+| `hrt_reference` | `hrt_update_record_time` |
+| | `hrt_adjust_med_plan_reminder` |
 
 The **tool list** is readable anonymously (schemas only); **calling** any tool requires a token.
 Tokens are revocable and expirable, and changing your password ends all of them.

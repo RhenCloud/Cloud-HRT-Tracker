@@ -113,10 +113,10 @@ import {
 
 ```bash
 # 运行完整双引擎生理回归测试（6 大场景，14 项断言）
-npx tsx scripts/check-pk-models.ts
+node --import ./scripts/lib/ts-hook-register.mjs scripts/check-pk-models.ts
 
 # 验证外挂 Transmtf 引擎适配层
-npx tsx scripts/check-pk-engine.mjs
+node --import ./scripts/lib/ts-hook-register.mjs scripts/check-pk-engine.mjs
 
 # 生产环境构建验证
 npm run build
