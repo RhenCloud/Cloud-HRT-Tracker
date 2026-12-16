@@ -1,2 +1,89 @@
 @import "tailwindcss";
 @import "@nuxt/ui";
+
+/*
+ * Hana Tracker design tokens.
+ *
+ * The palette is a continuation of the legacy M3-Expressive scheme, not a copy:
+ * the hues are the same family (rose primary, sky counterweight, near-black
+ * surfaces) because they are the product's identity, but the token architecture
+ * is rebuilt for Tailwind 4's `@theme`. Tokens are semantic roles — hana-surface,
+ * hana-ink — so call sites say what a colour means and never what it looks like.
+ *
+ * Dark is the reference theme and ships first; the light values exist because
+ * the deployment story is a self-hosted personal app, and those users read it
+ * in daylight. `@variant dark` keys off the `.dark` class Nuxt UI manages.
+ */
+
+@variant dark (&:is(.dark *));
+
+@theme static {
+    /* A system stack, deliberately. Webfont CDNs put a third-party request on
+       every page load, which the privacy promise forbids; this stack is metric-
+       close enough that layout does not move. */
+    --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+        "Noto Sans SC", "Noto Sans Hebrew", "Noto Sans Arabic", Helvetica, Arial, sans-serif;
+
+    /* — Identity hues. Used sparingly: nothing decorative is filled with them. — */
+    --color-hana-primary: #f5a9b8;
+    --color-hana-primary-strong: #a8405a;
+    --color-hana-accent: #5bcefa;
+
+    /* — Chart series and estimator identity, carried because the curve screen is
+         the product. One hue per estimator so a card reads as *that* model. — */
+    --color-hana-series-1: #8fc7e8;
+    --color-hana-series-2: #c9a0dc;
+    --color-hana-lab: #f5d08a;
+    --color-hana-model-mipd: #f5a9b8;
+    --color-hana-model-ekf: #58cfc8;
+    --color-hana-model-ou: #ffb554;
+    --color-hana-model-off: #a2a4ad;
+
+    /* — Radii: the reference design's segments. Most interactive chrome is the
+         full pill; cards and sheets are the large corner. — */
+    --radius-hana-card: 1.25rem;
+    --radius-hana-sheet: 1.75rem;
+}
+
+/* Surfaces and inks differ per theme, so they live as plain custom properties
+   on :root / .dark rather than inside @theme — the utilities they feed are
+   declared once below with @utility. */
+:root {
+    --hana-surface: #fbfbfc;
+    --hana-surface-low: #f0f0f3;
+    --hana-surface-high: #e8e8ec;
+    --hana-ink: #16171c;
+    --hana-ink-soft: #5c5f69;
+    --hana-line: #c7c9d1;
+    --hana-line-soft: #e4e5ea;
+    --hana-error: #b3261e;
+    --hana-success: #1e6b3a;
+    --hana-warning: #7a5b14;
+}
+
+.dark {
+    --hana-surface: #0d0d12;
+    --hana-surface-low: #16171d;
+    --hana-surface-high: #202128;
+    --hana-ink: #f4f5f7;
+    --hana-ink-soft: #a2a4ad;
+    --hana-line: #3a3c45;
+    --hana-line-soft: #272930;
+    --hana-error: #ffb4ab;
+    --hana-success: #9fe6b4;
+    --hana-warning: #f5d08a;
+}
+
+/* Role utilities. Depth in this system is a hairline and a lighter fill —
+   never a shadow — and that rule is enforced by there being no shadow tokens
+   to reach for. */
+@utility bg-hana-surface { background-color: var(--hana-surface); }
+@utility bg-hana-low { background-color: var(--hana-surface-low); }
+@utility bg-hana-high { background-color: var(--hana-surface-high); }
+@utility text-hana-ink { color: var(--hana-ink); }
+@utility text-hana-soft { color: var(--hana-ink-soft); }
+@utility border-hana-line { border-color: var(--hana-line); }
+@utility border-hana-soft { border-color: var(--hana-line-soft); }
+@utility text-hana-error { color: var(--hana-error); }
+@utility text-hana-success { color: var(--hana-success); }
+@utility text-hana-warning { color: var(--hana-warning); }
