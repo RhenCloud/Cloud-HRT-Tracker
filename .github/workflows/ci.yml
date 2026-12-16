@@ -44,6 +44,7 @@ jobs:
             check-body-journal.mjs
             check-bounded-backup.mjs
             check-candles.mjs
+            check-csv-export.mjs
             check-dependency-floors.mjs
             check-foreign-import.mjs
             check-hrt-milestone.mjs

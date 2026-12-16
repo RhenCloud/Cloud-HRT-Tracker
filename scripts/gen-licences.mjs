@@ -193,10 +193,24 @@ const CALIBRATION_REFERENCES = [
         : `https://pubmed.ncbi.nlm.nih.gov/${ref.pmid}/`,
 }));
 
+/**
+ * Parse a package.json that is part of the input this script was pointed at.
+ * A corrupt one is a broken install rather than bad data, so the failure
+ * should still be fatal — but it should name the file it died on, not surface
+ * as a bare JSON error with no path in it.
+ */
+function readPackageJson(path) {
+    try {
+        return JSON.parse(readFileSync(path, 'utf8'));
+    } catch (error) {
+        throw new Error(`gen-licences: cannot parse ${path}: ${error.message}`);
+    }
+}
+
 function readLicenceField(name) {
     const pkgPath = join(ROOT, 'node_modules', name, 'package.json');
     if (!existsSync(pkgPath)) return null;
-    const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
+    const pkg = readPackageJson(pkgPath);
     if (typeof pkg.license === 'string') return pkg.license;
     // Older packages use the array form, or a `licenses` array of { type }.
     if (Array.isArray(pkg.licenses)) {
@@ -206,7 +220,7 @@ function readLicenceField(name) {
     return null;
 }
 
-const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+const pkg = readPackageJson(join(ROOT, 'package.json'));
 
 /**
  * Only runtime dependencies.
