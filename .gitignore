@@ -1,146 +1,16 @@
-# Logs
-logs
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
-
+# dependencies
 node_modules
-# The Tauri shell source is tracked — the store rebuilds from source. Only the
-# generated Android project and the build output are not.
-src-tauri/target/
-src-tauri/gen/
-releases/
-public/android/*.apk
-# FCM web-push compat builds, copied from node_modules at build time by
-# scripts/sync-firebase-messaging-sw.mjs. Build artifacts, never committed.
-public/firebase/
-tmp-*.png
-hrt-start.mp4
+
+# nuxt build output
+.nuxt
+.output
 dist
-/dist-self-host/
-dist-ssr
-*.local
+.data
 
-# Editor directories and files
-.vscode/*
-!.vscode/extensions.json
-.idea
+# logs
+*.log
+
+# misc
 .DS_Store
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-*.sw?
-
-# Credentials handed over out-of-band (X developer portal, etc). These arrive as
-# loose text/JSON files and would otherwise be swept up by `git add .` — which is
-# exactly how an OAuth client secret ends up in a public repository.
-oauth*.txt
-*credentials*.txt
-*secret*.txt
-client_secret*
-
-
-# Environment files and local runtime data.
-#
-# `.env.example` is allowed through deliberately: it holds placeholders only, and a
-# deployment guide that cannot be copied is one people guess at. Without the negation
-# it is swallowed by `.env.*`, which is how it stayed untracked while `DEPLOY.md`
-# documented the same variables by hand.
+*.local
 .env
-.env.*
-!.env.production
-!.env.example
-data/
-
-# Test Data
-test_data_*.json
-/media
-
-# Test Postgres clusters (the suite boots an embedded one per file) and the local
-# UI-test server. These are thousands of binary files and must never be committed.
-.pgdata*/
-server/.pgdata*/
-serve_ui.mjs
-ui_server.mjs
-.playwright-mcp/
-
-# Where check-ocr-engine.mjs writes its synthetic report image — a test artefact,
-# regenerated on every run.
-.ocr-check/
-
-# Output of tools/run-restricted.ps1, the helper that works around postgres
-# refusing to start under an elevated Windows token. See tools/README.md.
-server/t.out
-server/t.err
-server/t.exit
-
-# OCR assets assembled from node_modules and a pinned release by
-# scripts/sync-ocr-assets.mjs (run automatically by `npm run build`). Reproducible,
-# and ~22 MB — not something to keep in history.
-public/ocr/
-
-# Scratch space some tooling creates at the repo root (e.g. a temp bundle written
-# by a check script). Never part of the app.
-/tmp/
-
-# Diagnostic images and throwaway .mjs probes left at the root by an agent or a
-# check script. The real rule is not to `git add -A` while a background task is
-# still working: one such add swept ~75 of these, plus two traineddata files, into
-# a commit that then had to be rewritten.
-scratch-*
-/*.traineddata
-/*-zoom.png
-
-# One-off edit scripts. They are written to make a single change to a file, applied,
-# and deleted — but they keep surviving `git add -A` because they exist for the few
-# seconds between writing and running. Ignoring the pattern is cheaper than noticing
-# them in the status every time.
-/_tmp-*.mjs
-/tmp-*.mjs
-
-# Agent-harness scratch: plan documents and session notes the tooling writes into the
-# workspace. Nothing the app builds or serves.
-/.zcode/
-
-# Scratch files used while composing a commit message.
-.tmp-*
-
-# Build output and screenshot scratch from local verification runs. Never part of the app.
-dist-milestone/
-.milestone-shots/
-vite.dev-local.config.ts
-verification/
-server/test-out.txt
-
-# Local preview server (a dev tool, not part of the app).
-.preview-server.mjs
-
-# Agent/tooling state (not project source)
-.mimosa/
-
-# Internal working notes and agent instructions; kept locally, not published.
-PLAN.md
-AGENTS.md
-
-# Installed agent skills and local tooling output.
-.agents/
-.workbuddy-ai/
-skills-lock.json
-
-# Private self-hosted deployment state. Only templates and tooling belong in Git.
-/deploy/self-host/.env
-/deploy/self-host/Caddyfile
-/deploy/self-host/secrets/
-/deploy/self-host/backups/
-/deploy/self-host/local-root.crt
-/deploy/self-host/smoke-state.json
-
-# Generated PK/Tf vectors for the Android instrumented tests, and the local
-# research workspace. Build output, never committed.
-android/
-research/
-third_party/
