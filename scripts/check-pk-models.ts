@@ -251,3 +251,8 @@ if (allPassed) {
     console.error('  SOME ASSERTIONS FAILED! PLEASE REVIEW.');
 }
 console.log('================================================================\n');
+
+// Failures must fail the process: this script is the only guard pinning the
+// built-in engines against pharmacological reference values, and a green exit
+// code is what any automation (or a human skimming CI) keys on.
+process.exit(allPassed ? 0 : 1);

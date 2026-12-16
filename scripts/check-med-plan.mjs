@@ -16,7 +16,6 @@ import assert from 'node:assert/strict';
 
 import {
   sanitizeMedPlans,
-  dueTimesToday,
   planStatuses,
   parseDoseMG,
   planQuickEntries,
@@ -43,6 +42,14 @@ import { Ester, Route } from '../logic.ts';
 const HOUR = 3_600_000;
 // A fixed "now": 2026-10-11 12:00:00 UTC. tz offset 0 keeps the arithmetic legible.
 const NOW = Date.UTC(2026, 9, 11, 12, 0, 0);
+
+// Since 2.5.6 the schedule is timezone-aware: every reader passes a TimeContext
+// ({ deviceTimezone, nowUtcMs }) instead of a bare timestamp plus offset, and
+// `dueTimesToday` is gone — `planStatuses` derives the missed instants through
+// the one `wallSchedule`/`schedule` pipeline every consumer shares.
+const ctx = (nowUtcMs, deviceTimezone = 'UTC') => ({ deviceTimezone, nowUtcMs });
+const missedAt = (p, doses, now, zone) =>
+  (planStatuses([p], doses, ctx(now, zone))[0]?.missed ?? []).sort((a, b) => a - b);
 
 const plan = (over = {}) => ({
   id: 'p1', ester: Ester.E2, dose: '2mg',
@@ -99,25 +106,25 @@ const plan = (over = {}) => ({
 
 // ── Due times for today, in the user's own day ──────────────────────────────
 {
-  const due = dueTimesToday(plan(), NOW, 0);
   // 08:00 (first) has passed by 12:00 UTC; 16:00 (extra) has not.
+  const due = missedAt(plan(), [], NOW);
   assert.equal(due.length, 1, 'only the 08:00 first dose is due by noon');
   assert.deepEqual(due, [Date.UTC(2026, 9, 11, 8)]);
 
   // Both dose times by 20:00 UTC.
-  const evening = dueTimesToday(plan(), Date.UTC(2026, 9, 11, 20), 0);
+  const evening = missedAt(plan(), [], Date.UTC(2026, 9, 11, 20));
   assert.deepEqual(evening, [Date.UTC(2026, 9, 11, 8), Date.UTC(2026, 9, 11, 16)], 'first + extra are both due by evening');
 
-  // A disabled plan is never due.
-  assert.equal(dueTimesToday(plan({ enabled: false }), NOW, 0).length, 0, 'disabled plans are silent');
+  // A disabled plan is never due — `planStatuses` filters it out entirely.
+  assert.equal(planStatuses([plan({ enabled: false })], [], ctx(NOW)).length, 0, 'disabled plans are silent');
 
   // An every-2-days plan is due only on its cycle day.
   const everyOther = plan({ mode: 'days', everyDays: 2, anchorDate: '2026-10-09', doseTimes: undefined, firstHour: 0, firstMinute: 0 });
-  assert.deepEqual(dueTimesToday(everyOther, NOW, 0), [Date.UTC(2026, 9, 11, 0)], 'every-N-days uses the saved stable anchor');
-  assert.deepEqual(dueTimesToday(everyOther, Date.UTC(2026, 9, 10, 12), 0), [], 'off-cycle calendar days are not due');
+  assert.deepEqual(missedAt(everyOther, [], NOW), [Date.UTC(2026, 9, 11, 0)], 'every-N-days uses the saved stable anchor');
+  assert.deepEqual(missedAt(everyOther, [], Date.UTC(2026, 9, 10, 12)), [], 'off-cycle calendar days are not due');
 
-  // Local wall clock: a 08:00 CST (offset -480) dose is due 08:00 local, not 16:00.
-  const cst = dueTimesToday({ ...plan({ doseTimes: undefined }), tzOffsetMinutes: -480 }, Date.UTC(2026, 9, 11, 14, 0), -480);
+  // Local wall clock: a 08:00 Asia/Shanghai dose is due 08:00 local (00:00 UTC), not 08:00 UTC.
+  const cst = missedAt({ ...plan({ doseTimes: undefined }) }, [], Date.UTC(2026, 9, 11, 14, 0), 'Asia/Shanghai');
   assert.deepEqual(cst, [Date.UTC(2026, 9, 11, 0)], 'a 08:00 CST dose is due 00:00 UTC (08:00 local)');
 }
 
@@ -125,17 +132,17 @@ const plan = (over = {}) => ({
 {
   const p = plan();
   // No doses at all: 08:00 is unmatched → overdue.
-  const alone = planStatuses([p], [], NOW, 0);
+  const alone = planStatuses([p], [], ctx(NOW));
   assert.equal(alone[0].overdue, true, 'a due time with no dose is overdue');
   assert.equal(alone[0].missed.length, 1, 'only the 08:00 dose is missed by noon');
 
   // A dose at 08:30 (after the due time) clears the 08:00 slot.
-  const cleared = planStatuses([p], [{ ester: Ester.E2, route: Route.sublingual, timeH: (Date.UTC(2026, 9, 11, 8, 30)) / HOUR }], NOW, 0);
+  const cleared = planStatuses([p], [{ ester: Ester.E2, route: Route.sublingual, timeH: (Date.UTC(2026, 9, 11, 8, 30)) / HOUR }], ctx(NOW));
   assert.equal(cleared[0].overdue, false, 'a matching dose after the due time clears it');
 
   // Route is part of the match only when the plan names one.
   const routed = plan({ route: Route.injection });
-  const wrongRoute = planStatuses([routed], [{ ester: Ester.E2, route: Route.sublingual, timeH: Date.UTC(2026, 9, 11, 8, 30) / HOUR }], NOW, 0);
+  const wrongRoute = planStatuses([routed], [{ ester: Ester.E2, route: Route.sublingual, timeH: Date.UTC(2026, 9, 11, 8, 30) / HOUR }], ctx(NOW));
   assert.equal(wrongRoute[0].overdue, true, 'a plan that names a route is not cleared by another route');
 }
 
@@ -144,29 +151,29 @@ const plan = (over = {}) => ({
   const p = plan();
   // By 20:00 both of today's dose times are missed.
   const evening = Date.UTC(2026, 9, 11, 20);
-  assert.deepEqual(planStatuses([p], [], evening, 0)[0].missed,
+  assert.deepEqual(planStatuses([p], [], ctx(evening))[0].missed,
     [Date.UTC(2026, 9, 11, 8), Date.UTC(2026, 9, 11, 16)], 'both dose times are missed by evening');
 
   // Forgiving the morning occurrence leaves only the evening one.
-  const one = planStatuses([{ ...p, ignoredDue: [Date.UTC(2026, 9, 11, 8)] }], [], evening, 0);
+  const one = planStatuses([{ ...p, ignoredDue: [Date.UTC(2026, 9, 11, 8)] }], [], ctx(evening));
   assert.deepEqual(one[0].missed, [Date.UTC(2026, 9, 11, 16)], 'the forgiven occurrence still counted as missed');
   assert.equal(one[0].overdue, true, 'a plan with one forgiven and one missed dose is not overdue');
 
   // Forgiving both silences the plan.
-  const none = planStatuses([{ ...p, ignoredDue: [Date.UTC(2026, 9, 11, 8), Date.UTC(2026, 9, 11, 16)] }], [], evening, 0);
+  const none = planStatuses([{ ...p, ignoredDue: [Date.UTC(2026, 9, 11, 8), Date.UTC(2026, 9, 11, 16)] }], [], ctx(evening));
   assert.deepEqual(none[0].missed, [], 'a fully forgiven plan still reported a missed dose');
   assert.equal(none[0].overdue, false, 'a fully forgiven plan is still overdue');
 
   // "Once" means the instant: the same wall-clock time tomorrow is a new epoch ms
   // and is missed again.
-  const tomorrow = planStatuses([{ ...p, ignoredDue: [Date.UTC(2026, 9, 11, 8)] }], [], Date.UTC(2026, 9, 12, 12), 0);
+  const tomorrow = planStatuses([{ ...p, ignoredDue: [Date.UTC(2026, 9, 11, 8)] }], [], ctx(Date.UTC(2026, 9, 12, 12)));
   assert.deepEqual(tomorrow[0].missed, [Date.UTC(2026, 9, 12, 8)], "the next day's occurrence stayed forgiven");
 
   // A logged dose still clears the plan through the forgiveness, unchanged.
   const logged = planStatuses(
     [{ ...p, ignoredDue: [Date.UTC(2026, 9, 11, 8)] }],
     [{ ester: Ester.E2, route: Route.sublingual, timeH: Date.UTC(2026, 9, 11, 16, 30) / HOUR }],
-    evening, 0,
+    ctx(evening),
   );
   assert.deepEqual(logged[0].missed, [], 'the dose taken after the forgiven slot failed to clear the evening one');
 
@@ -292,7 +299,7 @@ const plan = (over = {}) => ({
 
   restorePlanOccurrences('p1', [dueMs]);
   assert.equal(readMedPlans()[0].ignoredDue, undefined, 'the undo kept the forgiveness on the plan');
-  assert.deepEqual(planStatuses(readMedPlans(), [], NOW, 0)[0].missed, [dueMs], 'after the undo the occurrence was not missed again');
+  assert.deepEqual(planStatuses(readMedPlans(), [], ctx(NOW))[0].missed, [dueMs], 'after the undo the occurrence was not missed again');
 }
 
 console.log('med-plan: all checks passed');

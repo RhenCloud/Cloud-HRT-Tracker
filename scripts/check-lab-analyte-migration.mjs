@@ -183,7 +183,19 @@ check('a monitoring-only record has no type with or without the switch', () => {
 
 const ROOT = resolve(import.meta.dirname, '..');
 const tmpLogic = resolve(ROOT, '.tmp-logic-222.ts');
-writeFileSync(tmpLogic, execFileSync('git', ['show', 'v2.2.2:logic.ts'], { cwd: ROOT, encoding: 'utf8' }));
+// The 2.2.2 logic.ts is the calibration baseline. The tag never existed in this
+// repository (releases are tagged `self-host-v*` at most), so resolve the release
+// commit directly; keep the tag lookup first in case one is ever created.
+const ref222 = (() => {
+    for (const ref of ['v2.2.2', '94d4733']) {
+        try {
+            execFileSync('git', ['rev-parse', '--verify', `${ref}^{commit}`], { cwd: ROOT, stdio: 'pipe' });
+            return ref;
+        } catch { /* try the next ref */ }
+    }
+    throw new Error('neither the v2.2.2 tag nor the 2.2.2 release commit is available');
+})();
+writeFileSync(tmpLogic, execFileSync('git', ['show', `${ref222}:logic.ts`], { cwd: ROOT, encoding: 'utf8' }));
 
 const old222 = await import(pathToFileURL(tmpLogic).href);
 
