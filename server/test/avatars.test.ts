@@ -21,6 +21,7 @@ import type { Server } from 'node:http';
 import { bootPostgres, useDatabase, startApiServer, teardown, call, type PostgresHandle } from './pg.ts';
 import { setConfigForTesting } from '../src/config.ts';
 import { resetRateLimits } from '../src/http.ts';
+import { setDnsLookupForTesting } from '../src/urlGuard.ts';
 import { TEST_KMS_CONFIG } from './helpers.ts';
 
 let pg: PostgresHandle;
@@ -71,12 +72,21 @@ before(async () => {
     rateLimits: { register: 1000, login: 1000, windowMs: 60_000 },
   });
 
+  // The avatar fetch now screens the DNS answer before connecting, and the stubbed CDN
+  // name resolves nowhere, so the tests stand in for DNS: the test CDN answers a public
+  // address, and nothing else resolves at all — which is exactly what the guard refuses.
+  setDnsLookupForTesting(async (hostname) => {
+    if (hostname === 'cdn.example.test') return [{ address: '93.184.216.34', family: 4 }];
+    throw Object.assign(new Error(`ENOTFOUND ${hostname}`), { code: 'ENOTFOUND' });
+  });
+
   pg = await bootPostgres({ dir: './.pgdata-avatar-cdn', port: 55471, database: 'hrt_avatars' });
   await useDatabase(pg);
   ({ server, base } = await startApiServer());
 }, { timeout: 180_000 });
 
 after(async () => {
+  setDnsLookupForTesting(null);
   await teardown(server, pg);
 });
 

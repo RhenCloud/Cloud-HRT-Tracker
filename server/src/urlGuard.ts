@@ -9,11 +9,16 @@
  * URL. This module is the check; callers do the requesting and re-check on every redirect
  * hop, because a public host can answer a redirect to an internal one.
  *
- * `ponytail:` this screens the literal host, not where a public name resolves, so a
- * rebinding DNS answer could still point at an internal address. The upgrade path is to
- * resolve the name and pin the connection to the resolved address.
+ * The literal-host screen alone is not enough for a name: a DNS answer can point a
+ * public-looking hostname at an internal address. `resolveBlockedHost` closes that by
+ * resolving the name and screening every address the answer carries before the fetch.
+ * What it does not do is pin the connection to the resolved address — between the lookup
+ * and the connection a hostile name could answer differently. Closing that last window
+ * means connecting by address with a TLS servername override, which the one consumer
+ * (provider CDN avatars) does not warrant.
  */
 import { isIPv4, isIPv6 } from 'node:net';
+import { lookup } from 'node:dns/promises';
 
 /** Hostnames that name a local or internal service. */
 const LOCAL_HOST_SUFFIXES = ['.localhost', '.local', '.internal', '.home.arpa'];
@@ -58,6 +63,59 @@ function blockedIpv4(octets: number[]): boolean {
     if (b === 0) return true;
   }
   return false;
+}
+
+/** Whether one resolved address — v4 dotted or v6 — must not be fetched. */
+function blockedAddress(address: string): boolean {
+  if (isIPv4(address)) return blockedIpv4(address.split('.').map(Number));
+  if (isIPv6(address)) {
+    // An IPv4-mapped IPv6 answer (`::ffff:127.0.0.1`) unwraps to IPv4, the same way
+    // the literal-host screen treats it.
+    const tail = address.slice(address.lastIndexOf(':') + 1);
+    if (isIPv4(tail)) return blockedIpv4(tail.split('.').map(Number));
+    return blockedIpv6(address);
+  }
+  // Not an address at all: refusing is the only safe reading.
+  return true;
+}
+
+// The resolver is a module binding rather than a direct import reference so the test
+// harness can stand in for DNS: a stubbed CDN host like `cdn.example.test` does not
+// resolve anywhere, and without the hook every avatar test would fail on the resolution
+// check rather than on what it is testing. Production never touches this.
+type DnsLookupAll = (hostname: string, options: { all: true; verbatim: true }) => Promise<{ address: string; family: number }[]>;
+
+// SAFETY: `lookup` is a heavily overloaded type, and the double cast narrows it to the
+// single call shape this module ever uses — `{ all: true, verbatim: true }`, which is
+// the overload that promises the array result. Every call below passes exactly those
+// options, so the narrowing cannot observe a shape it did not declare.
+let lookupImpl: DnsLookupAll = lookup as unknown as DnsLookupAll;
+
+/** Test-only: replace the resolver. Pass null to restore the system one. */
+export function setDnsLookupForTesting(impl: DnsLookupAll | null): void {
+  // SAFETY: same narrowing as the initializer above — see that comment.
+  lookupImpl = impl ?? (lookup as unknown as DnsLookupAll);
+}
+
+/**
+ * Resolve a hostname and report whether fetching it is safe.
+ *
+ * Returns true when the name fails to resolve at all or when ANY address in the answer
+ * is a blocked one — a name that answers both a public and an internal address is a
+ * rebinding setup, and the connection might pick either. A literal IP host skips the
+ * lookup entirely: there is nothing to resolve, and the literal screen already answered.
+ */
+export async function resolveBlockedHost(hostname: string): Promise<boolean> {
+  const bare = hostname.startsWith('[') ? hostname.slice(1, -1) : hostname;
+  if (isIPv4(bare) || isIPv6(bare)) return isBlockedHost(hostname);
+  let addresses: string[];
+  try {
+    addresses = (await lookupImpl(hostname, { all: true, verbatim: true })).map((a) => a.address);
+  } catch {
+    return true;
+  }
+  if (addresses.length === 0) return true;
+  return addresses.some((address) => blockedAddress(address));
 }
 
 /** Whether an IPv6 address is loopback, unspecified, unique-local, link-local, or multicast. */
