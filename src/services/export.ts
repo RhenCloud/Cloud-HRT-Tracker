@@ -37,6 +37,7 @@ const exportCompoundName = (ester: Ester): string => {
     }
 };
 import { formatDate } from '../utils/helpers';
+import { csvCell } from '../utils/csv';
 import type { Lang } from '../i18n/types';
 import enPack from '../i18n/langs/en';
 
@@ -102,7 +103,7 @@ export const exportToCSV = (data: ExportData): string => {
         }
     });
 
-    return rows.map(r => r.join(',')).join('\n');
+    return rows.map(r => r.map(csvCell).join(',')).join('\n');
 };
 
 const sortByDateDescending = <T extends { timeH: number }>(items: T[]): T[] =>

@@ -33,6 +33,7 @@
  * need it — the app's build must not grow a loader hook to make a test run.
  */
 import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
 import { transformSync } from 'esbuild';
 
 /**
@@ -47,10 +48,13 @@ const HAS_PARAM_PROPERTY = /\bconstructor\s*\([^)]*\b(?:public|private|protected
 
 export function resolve(specifier, context, nextResolve) {
   if (specifier.startsWith('.') && !/\.[cm]?[jt]sx?$/.test(specifier)) {
-    try {
-      return nextResolve(`${specifier}.ts`, context);
-    } catch {
-      // Fall through to the default resolution so a real miss still reports as one.
+    for (const ext of ['.ts', '.tsx']) {
+      try {
+        return nextResolve(`${specifier}${ext}`, context);
+      } catch {
+        // Fall through to the next candidate, then to default resolution, so a
+        // real miss still reports as one.
+      }
     }
   }
   return nextResolve(specifier, context);
@@ -59,15 +63,25 @@ export function resolve(specifier, context, nextResolve) {
 export function load(url, context, nextLoad) {
   if (!url.startsWith('file:') || !/\.[cm]?tsx?$/.test(url)) return nextLoad(url, context);
 
-  const result = nextLoad(url, context);
-  if (result.source == null) return result;
-
-  // Node hands the source back as a Buffer, not a string.
-  const source = typeof result.source === 'string' ? result.source : result.source.toString('utf8');
-  if (!NEEDS_TRANSFORM.test(source) && !HAS_PARAM_PROPERTY.test(source)) return result;
+  // A `.tsx` file is dead before we see it: Node's format detection rejects the
+  // extension outright, so `nextLoad` throws and there is no raw source to inspect.
+  // The file is read directly instead — this hook exists precisely for files Node
+  // cannot load unaided, and `.tsx` is the extreme case of that.
+  const isTsx = url.endsWith('.tsx');
+  let source;
+  if (isTsx) {
+    source = readFileSync(fileURLToPath(url), 'utf8');
+  } else {
+    const result = nextLoad(url, context);
+    if (result.source == null) return result;
+    // Node hands the source back as a Buffer, not a string.
+    source = typeof result.source === 'string' ? result.source : result.source.toString('utf8');
+    if (!NEEDS_TRANSFORM.test(source) && !HAS_PARAM_PROPERTY.test(source)) return result;
+  }
 
   const { code } = transformSync(source, {
-    loader: 'ts',
+    loader: isTsx ? 'tsx' : 'ts',
+    jsx: 'automatic',
     format: 'esm',
     target: 'node24',
     sourcefile: fileURLToPath(url),
