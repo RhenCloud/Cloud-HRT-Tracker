@@ -144,7 +144,10 @@ export async function bootPostgres(opts: {
         // dozen half-gigabyte clusters behind.
         stop: async () => {
           const pgCtl = resolveWindowsPgCtl();
-          const child = (instance as { process?: { exitCode: number | null; once: (ev: string, cb: () => void) => void; removeAllListeners: (ev?: string) => void } }).process;
+          // `process` is private on EmbeddedPostgres, so the cast passes through
+          // unknown: this is a deliberate reach into the internals for the Windows
+          // pg_ctl path, where instance.stop() would go through taskkill instead.
+          const child = (instance as unknown as { process?: { exitCode: number | null; once: (ev: string, cb: () => void) => void; removeAllListeners: (ev?: string) => void } }).process;
           if (pgCtl) {
             await execFileAsync(pgCtl, ['stop', '-D', dir, '-m', 'immediate', '-w', '-t', '10']).catch(() => undefined);
             // Wait briefly for Node's child handle to observe exit without invoking taskkill via instance.stop().
@@ -157,7 +160,7 @@ export async function bootPostgres(opts: {
                 });
               });
             }
-            (instance as { process?: unknown }).process = undefined;
+            (instance as unknown as { process?: unknown }).process = undefined;
           } else {
             await instance.stop().catch(() => undefined);
           }
