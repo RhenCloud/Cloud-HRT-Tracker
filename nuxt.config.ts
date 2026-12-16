@@ -19,6 +19,14 @@ export default defineNuxtConfig({
   nitro: {
     preset: process.env.NITRO_PRESET ?? 'node-server',
   },
+  runtimeConfig: {
+    // Server-only. The node preset reads HANA_DB_FILE for the sqlite file
+    // location; the workers preset ignores it because the database arrives as
+    // a D1 binding instead (see server/utils/db.ts).
+    hana: {
+      dbFile: process.env.HANA_DB_FILE || '.data/hana.db',
+    },
+  },
   vite: {
     // legacy/ is reference-only source and must never be pulled into the graph.
     server: { watch: { ignored: ['**/legacy/**'] } },

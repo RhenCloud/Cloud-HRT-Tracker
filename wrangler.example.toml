@@ -1,0 +1,39 @@
+# Hana Tracker — Cloudflare Workers deployment template.
+#
+# Copy to wrangler.toml, fill in your own values, and never commit the copy:
+# the database id is not a secret, but the file is where operator-specific
+# values collect, and a committed template drifting from a real deployment
+# is how migrations get applied to the wrong database.
+#
+#   cp wrangler.example.toml wrangler.toml
+#   npx wrangler d1 create hana-tracker    # prints the database_id to paste below
+#   npm run build:workers
+#   npx wrangler deploy
+
+# The cloudflare-worker preset emits into .output/: the worker entry at
+# server/index.mjs and the SPA's static files in public/.
+name = "hana-tracker"
+main = ".output/server/index.mjs"
+compatibility_date = "2025-12-01"
+# nodejs_compat is required even though the worker never touches node:sqlite —
+# the import is dynamic and only resolves in the node-server process, but the
+# shared bundle references node: specifiers the runtime must tolerate.
+compatibility_flags = ["nodejs_compat"]
+
+# Static assets the SPA build emits next to the worker.
+[assets]
+directory = ".output/public"
+binding = "ASSETS"
+
+# The database binding name is load-bearing: server/utils/db.ts reads it as
+# HANA_DB and nothing else. Rename both or neither.
+[[d1_databases]]
+binding = "HANA_DB"
+database_name = "hana-tracker"
+database_id = "paste-the-id-from-wrangler-d1-create-here"
+
+[vars]
+# The first-boot deployment key. The setup endpoint consumes it once — after
+# the first account exists the value is inert, but rotate it out of the
+# worker's environment anyway once setup is done.
+# HANA_SETUP_KEY = "generate-a-long-random-string"
