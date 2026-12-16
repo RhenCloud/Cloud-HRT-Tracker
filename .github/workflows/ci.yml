@@ -1,105 +1,35 @@
-name: CI
+name: ci
+
 on:
   push:
-    branches: ['**']
+    branches: [rewrite]
   pull_request:
-permissions:
-  contents: read
 
 jobs:
-  server-tests:
-    runs-on: ubuntu-24.04
+  check:
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: '24'
-      - run: npm ci --prefix server
-      - name: Server test suite (real Postgres, real HTTP)
-        working-directory: server
-        run: npm test
-
-  check-scripts:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '24'
-      # The check scripts import app sources directly, so they need the root
-      # dependency tree (hash-wasm, esbuild for the loader hook, …).
+          node-version: 22
+          cache: npm
       - run: npm ci
-      # Only logic/assertion scripts run here. Excluded by design:
-      #   check-web-bundle.mjs   — validates the build output, already wired
-      #                            into `postbuild`
-      #   check-milestone-push.mjs — hardcoded Windows capture paths, a manual
-      #                            visual tool rather than an assertion suite
-      - name: Run assertion check scripts
-        shell: bash
-        run: |
-          set -euo pipefail
-          scripts=(
-            check-animations.mjs
-            check-antiandrogen-card.mjs
-            check-body-journal.mjs
-            check-bounded-backup.mjs
-            check-candles.mjs
-            check-csv-export.mjs
-            check-dependency-floors.mjs
-            check-foreign-import.mjs
-            check-hrt-milestone.mjs
-            check-hrt-start.mjs
-            check-i18n-coverage.mjs
-            check-i18n-placeholders.mjs
-            check-import-merge.mjs
-            check-lab-analyte-migration.mjs
-            check-legacy-export.mjs
-            check-local-storage.mjs
-            check-mcp-tools.mjs
-            check-med-plan.mjs
-            check-med-plan-notify.mjs
-            check-model-preview.mjs
-            check-monitoring.mjs
-            check-ocr-parse.mjs
-            check-payload-crypto.mjs
-            check-pk-engine.mjs
-            check-pk-models.ts
-            check-recheck-reminders.mjs
-            check-scan-boxes.mjs
-            check-secure-store.mjs
-            check-share-crypto.mjs
-            check-share-refresh.mjs
-            check-spiro.mjs
-            check-sync-coalesce.mjs
-            check-sync-merge.mjs
-            check-sync-safety.mjs
-            check-template-quick-add.mjs
-            check-vial-level.mjs
-          )
-          failed=()
-          for s in "${scripts[@]}"; do
-            echo "── $s"
-            if ! node --import ./scripts/lib/ts-hook-register.mjs \
-              "scripts/$s"; then
-              failed+=("$s")
-            fi
-          done
-          if (( ${#failed[@]} > 0 )); then
-            echo "FAILED: ${failed[*]}" >&2
-            exit 1
-          fi
+      - run: npm run typecheck
+      - run: npm test
 
-  typecheck:
-    runs-on: ubuntu-24.04
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        preset: [node-server, cloudflare-worker]
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: '24'
-      - run: npm ci --prefix server
-      # The server subtree is strict-clean; the frontend is not yet (no strict
-      # in the root tsconfig), so only the server is gated here. Widening this
-      # to the root tsconfig is tracked as deliberate, planned work.
-      - name: Typecheck the server
-        working-directory: server
-        run: npx tsc --noEmit
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx nuxt build
+        env:
+          NITRO_PRESET: ${{ matrix.preset }}

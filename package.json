@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "nuxt dev",
     "build": "nuxt build",
-    "build:workers": "NITRO_PRESET=cloudflare-workers nuxt build",
+    "build:workers": "NITRO_PRESET=cloudflare-worker nuxt build",
     "build:node": "NITRO_PRESET=node-server nuxt build",
     "preview": "nuxt preview",
     "test": "vitest run",
