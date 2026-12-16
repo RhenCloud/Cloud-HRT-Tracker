@@ -44,7 +44,7 @@ export interface CalibrationReference {
     roleKey: string;
 }
 
-export const GENERATED_AT = "2026-12-12";
+export const GENERATED_AT = "2026-12-16";
 
 export const UPSTREAM_WORKS: UpstreamWork[] = [
     {
@@ -202,10 +202,6 @@ export const RUNTIME_LICENCES: RuntimeLicence[] = [
     {
         "name": "tauri-plugin-secure-storage-api",
         "licence": "MIT"
-    },
-    {
-        "name": "tslib",
-        "licence": "0BSD"
     },
     {
         "name": "uuid",

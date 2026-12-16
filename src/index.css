@@ -468,7 +468,6 @@
        with a gap, and the safe-area term matches the bar's so the two move together on
        a notched device. At `lg` the bar hides itself (see `.m3-navigation-bar`), so the
        toast drops back to the plain 1rem it uses at the edge. — */
-    --floating-toast-bottom: calc(var(--md-sys-space-3) + 70px + var(--md-sys-space-3) + max(env(safe-area-inset-bottom, 0px), var(--app-safe-bottom, 0px)));
 
     /* — Easing, strengthened —
        The M3 curves above are the spec's own and stay what the spec's
@@ -566,26 +565,11 @@
      immediately, so it belongs to the "tens a day" tier, not to a dialog's 400ms.
      180ms in, 120ms out. The exit keeps the anchor and shrinks back into it, so the
      list leaves the way it came. — */
-@keyframes m3-menu-enter {
-    from { opacity: 0; transform: translateY(-8px) scale(0.92); }
-    to { opacity: 1; transform: none; }
-}
-@keyframes m3-menu-exit {
-    from { opacity: 1; transform: none; }
-    to { opacity: 0; transform: translateY(-6px) scale(0.94); }
-}
 
 /* — The secondary menu on a settings screen. The pane under the category list
      changes in place without moving anything else, so it drops in from the top
      on the same curve the dialogs use. 180ms: this fires on every category tap,
      which is the "tens a day" tier, so it has to be over before it is noticed. — */
-@keyframes m3-panel-enter {
-    from { opacity: 0; transform: translateY(-8px); }
-    to { opacity: 1; transform: none; }
-}
-.m3-panel-in {
-    animation: m3-panel-enter var(--duration-base) var(--ease-out) both;
-}
 
 /* — Shared axis: forward and back navigation. Direction encodes hierarchy, so
      going deeper moves in one direction and coming back moves the other. This is
@@ -1037,10 +1021,6 @@ body.native-app:has(input:focus, textarea:focus, select:focus) .dose-panel .sub-
 }
 
 /* Keep the full-bleed shell behind system chrome; inset its interactive content. */
-body.native-app .m3-shell-body,
-body.native-app .m3-rail {
-    padding-top: var(--app-safe-top);
-}
 
 #root {
     height: 100%;
@@ -1514,239 +1494,6 @@ html.app-viewport body {
     border-color: var(--color-m3-dark-outline-variant);
 }
 
-/* ── Card ──────────────────────────────────────────────────────────────────
-   The app's one containment primitive, and deliberately the plainest thing on the
-   page: a translucent wash over the background and a single hairline. No shadow,
-   because nothing here is elevatable — a card groups, it does not float.
-
-   fill-soft rather than a surface-container step: on a near-black page a 6% white
-   wash reads as "grouped", while a five-point step is invisible. */
-.m3-card {
-    background-color: var(--color-m3-fill-soft);
-    border: 1px solid var(--color-m3-line);
-    border-radius: var(--radius-large-increased);
-    padding: 1rem 1.5rem;
-    transition: border-color var(--duration-quick) var(--ease-standard),
-                background-color var(--duration-quick) var(--ease-standard);
-}
-
-/* A card that navigates somewhere. Only the hairline changes on hover — scaling the
-   whole card would move its text. */
-.m3-card-interactive {
-    cursor: pointer;
-}
-@media (hover: hover) and (pointer: fine) {
-    .m3-card-interactive:hover {
-        border-color: var(--color-m3-line-strong);
-        background-color: var(--color-m3-surface-container-low);
-    }
-}
-
-/* The primary card in a column. */
-.m3-card-raised {
-    background-color: var(--color-m3-surface-container-low);
-}
-
-/* A page or card heading — the largest thing on a screen. */
-.m3-card-title {
-    font-size: var(--md-sys-typescale-title-large-size);
-    line-height: var(--md-sys-typescale-title-large-line-height);
-    font-weight: var(--md-sys-typescale-title-large-weight);
-    letter-spacing: var(--md-sys-typescale-title-large-tracking);
-    color: var(--color-m3-on-surface);
-}
-
-/* ── Nav ───────────────────────────────────────────────────────────────────
-   The primary navigation used to be a 64px bar across the top: the page colour at
-   88% with a blur, pill-shaped links, the current one filled. It cost 64px of
-   every screen to hold five links, and its reserved `padding-top` was load
-   bearing for every sticky header in the app.
-
-   It is a rail now, on the leading side, from the expanded window size class up.
-   Below that the floating island stays what it always was. Both are `display`
-   switches on the same 840px query, so the swap does not depend on JavaScript.
-
-   No motion on a destination — it is chosen dozens of times a day, which is the
-   /animate tier that gets none. Only the indicator's opacity and the label colour
-   cross-fade at 150ms, which reads as a state change rather than a transition. */
-.m3-rail {
-    display: none;
-}
-@media (min-width: 840px) {
-    .m3-rail {
-        position: fixed;
-        inset-block: 0;
-        inset-inline-start: 0;
-        z-index: 30;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: var(--md-sys-space-2);
-        width: 80px;
-        padding: var(--md-sys-space-3) 0;
-        background-color: var(--md-sys-color-surface);
-        border-inline-end: 1px solid var(--md-sys-color-outline-variant);
-        overflow-y: auto;
-        scrollbar-width: none;
-    }
-    .m3-rail::-webkit-scrollbar { display: none; }
-    /* The rail sits beside the content, so the content has to move over. */
-    .m3-shell-body { padding-inline-start: 80px; }
-}
-
-.m3-rail-item {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    width: 72px;
-    min-height: 56px;
-    padding: 4px 0;
-    color: var(--md-sys-color-on-surface-variant);
-    background-color: transparent;
-    border: none;
-    border-radius: var(--md-sys-shape-corner-full);
-    font-family: var(--font-sans);
-    font-size: var(--md-sys-typescale-label-medium-size);
-    line-height: var(--md-sys-typescale-label-medium-line-height);
-    font-weight: var(--md-sys-typescale-label-medium-weight);
-    letter-spacing: var(--md-sys-typescale-label-medium-tracking);
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-    transition: color 150ms var(--ease-out);
-}
-.m3-rail-item > * { position: relative; }
-.m3-rail-item::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 56px;
-    height: 32px;
-    border-radius: var(--md-sys-shape-corner-full);
-    background-color: var(--md-sys-color-secondary-container);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 150ms var(--ease-out);
-}
-.m3-rail-item[aria-current="page"]::before { opacity: 1; }
-.m3-rail-item[aria-current="page"] { color: var(--md-sys-color-on-surface); }
-/* Descendant, not child: Icon wraps its svg in a span. */
-.m3-rail-item[aria-current="page"] svg { color: var(--md-sys-color-on-secondary-container); }
-.m3-rail-item:disabled { opacity: var(--md-sys-state-disabled-opacity); cursor: not-allowed; }
-
-/* The brand slot at the top of the rail. There is no logo, so this is the app's
-   own droplet at 24dp in a round target — a drawn wordmark would be the only
-   invented thing on the page. */
-.m3-rail-brand {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 48px;
-    height: 48px;
-    margin-block-end: var(--md-sys-space-3);
-    color: var(--md-sys-color-primary);
-    background-color: var(--md-sys-color-primary-container);
-    border: none;
-    border-radius: var(--md-sys-shape-corner-full);
-    cursor: pointer;
-}
-.m3-rail-brand__glyph { display: inline-flex; }
-
-/* The mark's answer to a press: it swells a little and turns one full circle,
-   then settles.
-   Frequency gate: the only thing on the rail that is not a destination, pressed
-   rarely — so it may animate, where the destinations may not. Purpose: feedback
-   plus a little delight at the rare tier. Tool: a keyframe, because a full turn
-   has to start from zero every time rather than retarget from wherever it got to.
-   Properties: `rotate` and `scale` as *separate* properties, not the transform
-   shorthand — the two halves run on different clocks, and one transform between
-   them would force a single keyframe list. That list is what made the mark stall:
-   a swell that peaked at 35% and then had 65% of the timeline to crawl back down
-   meant the size stopped changing for a sixth of a second while the turn crossed
-   its own peak.
-   The turn is --ease-in-out-back over 520ms: eases in, overshoots the full circle,
-   springs back. The swell is its own short pop, over well before the turn lands.
-   Both are things the usual rules refuse on a UI control — a slow start delays the
-   moment the user is watching, an overshoot reads as the interface wobbling — and
-   neither applies to a decorative one-shot on a mark nobody is waiting on. This is
-   the only place the overshoot curve is used. */
-@keyframes m3-brand-turn {
-    from { rotate: 0deg; }
-    to   { rotate: 360deg; }
-}
-@keyframes m3-brand-swell {
-    0%   { scale: 1; }
-    45%  { scale: 1.14; }
-    100% { scale: 1; }
-}
-.m3-rail-brand__glyph.is-spinning {
-    animation:
-        m3-brand-turn 520ms var(--ease-in-out-back) both,
-        m3-brand-swell 300ms var(--ease-out) both;
-}
-
-/* Reduced motion keeps the feedback and drops the travel: a press, no turn. */
-@keyframes m3-brand-press {
-    0%   { scale: 1; }
-    50%  { scale: 1.10; }
-    100% { scale: 1; }
-}
-@media (prefers-reduced-motion: reduce) {
-    .m3-rail-brand__glyph.is-spinning {
-        animation: m3-brand-press 160ms var(--ease-out) both;
-    }
-}
-
-/* The provider marks in the sign-in form. The files have no width or height of
-   their own — they are viewBox-only, which is how the providers publish them — so
-   the wrapper sets the box and the drawing fills it. */
-.m3-brand-mark {
-    display: inline-flex;
-    flex: none;
-    line-height: 0;
-}
-.m3-brand-mark > svg {
-    width: 100%;
-    height: 100%;
-    display: block;
-}
-
-/* The compact-and-medium navigation: the app's floating island, unchanged, with
-   the spec's items inside it. Hidden once the rail takes over. */
-.m3-navigation-bar {
-    position: fixed;
-    left: var(--md-sys-space-4);
-    right: var(--md-sys-space-4);
-    bottom: calc(var(--md-sys-space-3) + max(env(safe-area-inset-bottom, 0px), var(--app-safe-bottom, 0px)));
-    z-index: 40;
-    display: flex;
-    align-items: stretch;
-    gap: var(--md-sys-space-1);
-    padding: 6px;
-    /* Extra-large, not large: the island reads as one soft rounded slab rather
-       than a box with softened corners. The item inside subtracts the 1px
-       border plus the 6px padding (7) to stay concentric — see `.m3-nav-item`. */
-    border-radius: var(--md-sys-shape-corner-extra-large);
-    background-color: var(--md-sys-color-surface-bright);
-    border: 1px solid var(--md-sys-color-outline-variant);
-    box-shadow: var(--md-sys-elevation-level2);
-}
-@media (min-width: 840px) {
-    .m3-navigation-bar { display: none; }
-    /* The bar is gone, so the bottom toast no longer has anything to clear. */
-    :root { --floating-toast-bottom: calc(var(--md-sys-space-4) + max(env(safe-area-inset-bottom, 0px), var(--app-safe-bottom, 0px))); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .m3-rail-item,
-    .m3-rail-item::before {
-        transition: none;
-    }
-}
-
 /* A round target for an icon that is the whole control. 48px is the M3 floor for a
    touch target; the icon inside stays whatever size the call site asks for. */
 .m3-icon-button {
@@ -1770,91 +1517,6 @@ html.app-viewport body {
 .m3-icon-button:disabled {
     opacity: 0.4;
     cursor: not-allowed;
-}
-
-/* M3 Menu Styles */
-.m3-menu {
-    background-color: var(--color-m3-surface-container-low);
-    border-radius: var(--radius-md);
-    box-shadow: var(--shadow-m3-2);
-    padding: 8px 0;
-    min-width: 112px;
-    max-width: 280px;
-    z-index: 100;
-    /* Grows from the trigger by default (top-left). A menu placed above its
-       trigger should override this to `bottom left`. */
-    transform-origin: top left;
-    animation: m3-menu-enter var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-emphasized-decelerate) both;
-}
-.m3-menu[data-state="closed"] {
-    animation: m3-menu-exit var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-emphasized-accelerate) both;
-    pointer-events: none;
-}
-
-/* Menus hang from the edge they are anchored to, not from a corner in the
-   middle of nowhere: the anchor is to the top-right in both call sites (the
-   Home quick-add's corner button and the dose form's load-template button), so
-   the list unfolds from the control that opened it. */
-.m3-menu--top-right {
-    transform-origin: top right;
-}
-
-/* A menu whose rows are the visible surface: no vertical padding, so a row's
-   highlight reaches the menu's own edge instead of stopping 8px short and
-   leaving a blank strip above and below it (the base rule's `padding: 8px 0`
-   beats the `py-*` utilities, which live in a layer). The larger corner is what
-   gives the flush rows something to be clipped by. */
-.m3-menu--flush {
-    padding: 0;
-    border-radius: var(--radius-lg);
-}
-
-.dark .m3-menu {
-    background-color: var(--color-m3-dark-surface-container-high);
-    border-color: var(--color-m3-line);
-}
-
-.m3-menu-item {
-    display: flex;
-    align-items: center;
-    width: 100%;
-    padding: 12px 16px;
-    gap: 12px;
-    cursor: pointer;
-    font-size: 14px;
-    font-weight: 500;
-    color: var(--color-m3-on-surface);
-    transition: background-color 200ms cubic-bezier(0.2, 0, 0, 1);
-    position: relative;
-    overflow: hidden;
-}
-
-.dark .m3-menu-item {
-    color: var(--color-m3-dark-on-surface);
-}
-
-@media (hover: hover) and (pointer: fine) {
-    .m3-menu-item:hover {
-        background-color: var(--color-m3-surface-container-high);
-    }
-    .dark .m3-menu-item:hover {
-        background-color: var(--color-m3-dark-surface-container-highest);
-    }
-}
-
-.m3-menu-item.selected {
-    background-color: var(--color-m3-accent-container);
-    color: var(--color-m3-on-accent-container);
-}
-
-.dark .m3-menu-item.selected {
-    background-color: var(--color-m3-accent-container);
-    color: var(--color-m3-on-accent-container);
-}
-
-.dropdown-in {
-    transform-origin: top left;
-    animation: m3-menu-enter var(--md-sys-motion-transition-expressive) both;
 }
 
 /* Page transitions — applied to the main view container, keyed by view */
@@ -2390,10 +2052,6 @@ select,
 
 /* 48dp is the M3 floor for anything meant to be hit with a finger. The icon
    button already meets it; this is the escape hatch for the small controls. */
-.m3-touch-target {
-    min-width: 48px;
-    min-height: 48px;
-}
 
 /* ── The typescale, on elements ──────────────────────────────────────────────
    The tokens above are values; these are the roles, applied by writing the
@@ -2410,23 +2068,6 @@ select,
 
    Line heights and tracking come from the tokens, not from Tailwind's defaults:
    that pairing is what the scale *is*. */
-.m3-typescale-display-large   { font-size: var(--md-sys-typescale-display-large-size);   line-height: var(--md-sys-typescale-display-large-line-height);   font-weight: var(--md-sys-typescale-display-large-weight);   letter-spacing: var(--md-sys-typescale-display-large-tracking); }
-.m3-typescale-display-medium  { font-size: var(--md-sys-typescale-display-medium-size);  line-height: var(--md-sys-typescale-display-medium-line-height);  font-weight: var(--md-sys-typescale-display-medium-weight);  letter-spacing: var(--md-sys-typescale-display-medium-tracking); }
-.m3-typescale-display-small   { font-size: var(--md-sys-typescale-display-small-size);   line-height: var(--md-sys-typescale-display-small-line-height);   font-weight: var(--md-sys-typescale-display-small-weight);   letter-spacing: var(--md-sys-typescale-display-small-tracking); }
-.m3-typescale-headline-large  { font-size: var(--md-sys-typescale-headline-large-size);  line-height: var(--md-sys-typescale-headline-large-line-height);  font-weight: var(--md-sys-typescale-headline-large-weight);  letter-spacing: var(--md-sys-typescale-headline-large-tracking); }
-.m3-typescale-headline-medium { font-size: var(--md-sys-typescale-headline-medium-size); line-height: var(--md-sys-typescale-headline-medium-line-height); font-weight: var(--md-sys-typescale-headline-medium-weight); letter-spacing: var(--md-sys-typescale-headline-medium-tracking); }
-.m3-typescale-headline-small  { font-size: var(--md-sys-typescale-headline-small-size);  line-height: var(--md-sys-typescale-headline-small-line-height);  font-weight: var(--md-sys-typescale-headline-small-weight);  letter-spacing: var(--md-sys-typescale-headline-small-tracking); }
-.m3-typescale-title-xl        { font-size: 1.875rem; line-height: 2.25rem; font-weight: 500; letter-spacing: -0.01em; }
-.m3-typescale-title-large     { font-size: var(--md-sys-typescale-title-large-size);     line-height: var(--md-sys-typescale-title-large-line-height);     font-weight: var(--md-sys-typescale-title-large-weight);     letter-spacing: var(--md-sys-typescale-title-large-tracking); }
-.m3-typescale-title-medium    { font-size: var(--md-sys-typescale-title-medium-size);    line-height: var(--md-sys-typescale-title-medium-line-height);    font-weight: var(--md-sys-typescale-title-medium-weight);    letter-spacing: var(--md-sys-typescale-title-medium-tracking); }
-.m3-typescale-title-small     { font-size: var(--md-sys-typescale-title-small-size);     line-height: var(--md-sys-typescale-title-small-line-height);     font-weight: var(--md-sys-typescale-title-small-weight);     letter-spacing: var(--md-sys-typescale-title-small-tracking); }
-.m3-typescale-body-large      { font-size: var(--md-sys-typescale-body-large-size);      line-height: var(--md-sys-typescale-body-large-line-height);      font-weight: var(--md-sys-typescale-body-large-weight);      letter-spacing: var(--md-sys-typescale-body-large-tracking); }
-.m3-typescale-body-medium     { font-size: var(--md-sys-typescale-body-medium-size);     line-height: var(--md-sys-typescale-body-medium-line-height);     font-weight: var(--md-sys-typescale-body-medium-weight);     letter-spacing: var(--md-sys-typescale-body-medium-tracking); }
-.m3-typescale-body-small      { font-size: var(--md-sys-typescale-body-small-size);      line-height: var(--md-sys-typescale-body-small-line-height);      font-weight: var(--md-sys-typescale-body-small-weight);      letter-spacing: var(--md-sys-typescale-body-small-tracking); }
-.m3-typescale-body-compact    { font-size: 0.8125rem; line-height: 1.125rem; font-weight: 400; letter-spacing: 0.2px; }
-.m3-typescale-label-large     { font-size: var(--md-sys-typescale-label-large-size);     line-height: var(--md-sys-typescale-label-large-line-height);     font-weight: var(--md-sys-typescale-label-large-weight);     letter-spacing: var(--md-sys-typescale-label-large-tracking); }
-.m3-typescale-label-medium    { font-size: var(--md-sys-typescale-label-medium-size);    line-height: var(--md-sys-typescale-label-medium-line-height);    font-weight: var(--md-sys-typescale-label-medium-weight);    letter-spacing: var(--md-sys-typescale-label-medium-tracking); }
-.m3-typescale-label-small     { font-size: var(--md-sys-typescale-label-small-size);     line-height: var(--md-sys-typescale-label-small-line-height);     font-weight: var(--md-sys-typescale-label-small-weight);     letter-spacing: var(--md-sys-typescale-label-small-tracking); }
 
 /* Tailwind resolves .m3-typescale-* above, but the utilities it generates for
    this @theme block are what the JSX uses (text-m3-*), so both spellings have to
@@ -2474,81 +2115,6 @@ select,
     color: var(--md-sys-color-on-surface-variant);
 }
 
-
-/* ── Buttons ─────────────────────────────────────────────────────────────────
-   Five emphasis levels and five sizes. The level says what a button *means*:
-   filled is the one action a screen exists for, tonal is a secondary action
-   inside the same system, outlined is an alternative that must not compete,
-   text is the lowest emphasis, and elevated is a filled button that has to
-   float above a busy surface.
-
-   120ms on the press: this fires dozens of times an hour, so it has to be over
-   before it is noticed. */
-.m3-btn {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--md-sys-space-2);
-    height: 40px;
-    padding: 0 var(--md-sys-space-5);
-    border: none;
-    border-radius: var(--md-sys-shape-corner-full);
-    background-color: transparent;
-    color: var(--md-sys-color-primary);
-    font-family: var(--font-sans);
-    font-size: var(--md-sys-typescale-label-large-size);
-    line-height: var(--md-sys-typescale-label-large-line-height);
-    font-weight: var(--md-sys-typescale-label-large-weight);
-    letter-spacing: var(--md-sys-typescale-label-large-tracking);
-    text-decoration: none;
-    white-space: nowrap;
-    cursor: pointer;
-    overflow: hidden;
-    -webkit-tap-highlight-color: transparent;
-    transition: background-color 120ms var(--ease-out),
-                border-color 120ms var(--ease-out),
-                box-shadow 120ms var(--ease-out),
-                transform 120ms var(--ease-out);
-}
-
-/* The state layer itself. currentColor is the component's own foreground, so
-   the wash is automatically the right pairing — on-primary over a filled
-   button, primary over an outlined one. */
-.m3-btn::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background-color: currentColor;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 120ms var(--ease-out);
-}
-.m3-btn:focus-visible::after { opacity: var(--md-sys-state-focus-opacity); }
-.m3-btn:active:not(:disabled)::after { opacity: var(--md-sys-state-pressed-opacity); }
-.m3-btn:active:not(:disabled) { transform: scale(0.97); }
-.m3-btn:disabled { cursor: not-allowed; opacity: var(--md-sys-state-disabled-opacity); }
-
-/* Hover exists only where there is a pointer. Without the query, a tap leaves
-   the button stuck in its hover state until the next tap elsewhere — the false
-   hover every touch device has had to live with. */
-@media (hover: hover) and (pointer: fine) {
-    .m3-btn:hover::after { opacity: var(--md-sys-state-hover-opacity); }
-}
-
-.m3-btn-filled { background-color: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); }
-.m3-btn-tonal { background-color: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
-.m3-btn-outlined { box-shadow: inset 0 0 0 1px var(--md-sys-color-outline); color: var(--md-sys-color-primary); }
-.m3-btn-text { padding: 0 var(--md-sys-space-3); color: var(--md-sys-color-primary); }
-.m3-btn-elevated { background-color: var(--md-sys-color-surface-container-low); color: var(--md-sys-color-primary); box-shadow: var(--md-sys-elevation-level1); }
-
-/* Sizes. m3-btn alone is M (40dp) — the M3 default, and the height this app's
-   buttons already were, so adding the class never changes a layout. */
-.m3-btn-xs { height: 32px; padding: 0 var(--md-sys-space-3); font-size: var(--md-sys-typescale-label-medium-size); }
-.m3-btn-sm { height: 40px; }
-.m3-btn-md { height: 48px; }
-.m3-btn-lg { height: 56px; padding: 0 var(--md-sys-space-6); font-size: var(--md-sys-typescale-title-medium-size); }
-.m3-btn-xl { height: 64px; padding: 0 var(--md-sys-space-6); font-size: var(--md-sys-typescale-title-medium-size); }
 
 /* The three primitives this app already had, on the same state layer and the
    same keyboard ring, without touching any of their call sites. They keep their
@@ -2624,221 +2190,25 @@ select,
    lands on it.
 
    Both take the spec's 4dp corner and a 56dp height. */
-.m3-field {
-    width: 100%;
-    min-height: 56px;
-    padding: 0 var(--md-sys-space-4);
-    color: var(--md-sys-color-on-surface);
-    font-family: var(--font-sans);
-    font-size: var(--md-sys-typescale-body-large-size);
-    line-height: var(--md-sys-typescale-body-large-line-height);
-    letter-spacing: var(--md-sys-typescale-body-large-tracking);
-    background-color: transparent;
-    border: none;
-    border-radius: var(--md-sys-shape-corner-extra-small);
-    transition: background-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out), border-color 150ms var(--ease-out);
-}
-.m3-field::placeholder { color: var(--md-sys-color-on-surface-variant); }
-.m3-field:disabled { color: color-mix(in srgb, var(--md-sys-color-on-surface) 38%, transparent); }
-
-.m3-field-filled {
-    background-color: var(--md-sys-color-surface-container-highest);
-    border-bottom: 1px solid var(--md-sys-color-on-surface-variant);
-}
-.m3-field-filled:focus {
-    /* One pixel, not two: the underline itself is the whole indicator. The inset
-       shadow used to sit under the border and double it. */
-    border-bottom-color: var(--md-sys-color-primary);
-    outline: none;
-}
-
-.m3-field-outlined { box-shadow: inset 0 0 0 1px var(--md-sys-color-outline); }
-.m3-field-outlined:focus { box-shadow: inset 0 0 0 2px var(--md-sys-color-primary); outline: none; }
-@media (hover: hover) and (pointer: fine) {
-    .m3-field-outlined:hover:not(:disabled) { box-shadow: inset 0 0 0 1px var(--md-sys-color-on-surface); }
-}
-
-/* Error is a state of the field, not a second field: the same box with its
-   stroke moved to the error role. Both are driven by aria-invalid, which is
-   what a screen reader reads anyway — one source of truth for the paint and the
-   semantics. */
-.m3-field[aria-invalid="true"], .input-base[aria-invalid="true"] { border-color: var(--md-sys-color-error); }
-.m3-field-outlined[aria-invalid="true"] { box-shadow: inset 0 0 0 1px var(--md-sys-color-error); }
-.m3-field-outlined[aria-invalid="true"]:focus { box-shadow: inset 0 0 0 2px var(--md-sys-color-error); }
-.m3-field-support {
-    padding: var(--md-sys-space-1) var(--md-sys-space-4) 0;
-    font-size: var(--md-sys-typescale-body-small-size);
-    line-height: var(--md-sys-typescale-body-small-line-height);
-    letter-spacing: var(--md-sys-typescale-body-small-tracking);
-    color: var(--md-sys-color-on-surface-variant);
-}
-.m3-field-support-error { color: var(--md-sys-color-error); }
-
 /* A focused text field shows exactly one indicator: its own border moving to the
    primary role. It used to also draw the global 2px ring at a 2px offset, so a
    click produced a 1px border *and* a 2px frame two pixels outside it — read as
    one thick coloured band, which is what it was. The border change is the
    affordance, and it clears the 3:1 floor on its own. */
 .input-base:focus-visible { outline: none; }
-.m3-field:focus-visible { outline: none; }
 /* The same one-indicator rule for the small inline fields that are not
    `.input-base` — the dose form's save-template name box. Its border already
    moves to the primary role on focus, so the global ring was a second frame
    around it. Unlayered like the two above: a Tailwind `focus-visible:outline-none`
    utility cannot win against them, because unlayered rules beat every layer. */
-.m3-inline-field:focus-visible { outline: none; }
-
-/* ── Cards ───────────────────────────────────────────────────────────────────
-   Three variants from the spec. .m3-card stays what it is — the app's plain
-   grouping surface, a wash and a hairline — and a variant is added alongside it
-   when the card's *role* changes: an outlined card holds content that must not
-   appear raised, a filled card is the highest-emphasis container, an elevated
-   card is one that floats. */
-.m3-card-outlined { background-color: transparent; border: 1px solid var(--md-sys-color-outline-variant); border-radius: var(--md-sys-shape-corner-medium); }
-.m3-card-filled { background-color: var(--md-sys-color-surface-container-highest); border: 1px solid transparent; border-radius: var(--md-sys-shape-corner-medium); }
-.m3-card-elevated { background-color: var(--md-sys-color-surface-container-low); border: 1px solid transparent; border-radius: var(--md-sys-shape-corner-medium); box-shadow: var(--md-sys-elevation-level1); }
-
-/* ── Navigation bar item ─────────────────────────────────────────────────────
-   The M3 NavigationBar indicator is a pill behind the active *destination* —
-   the icon and the label together, not just the icon. It is stroked from the
-   item's own padding box by an absolutely-placed `::before`, so the pill is one
-   shape around both the glyph and the word, and the label steps from
-   on-surface-variant to on-secondary-container as the pill arrives.
-
-   (It used to be a fixed 32x64 box pinned to the icon's top: the label sat
-   *below* it on on-surface, so the "you are here" colour covered the icon only.)
-
-   The pill is drawn on the item rather than sized to the content because the
-   item is already a flex column with the padding the pill should hug; `inset`
-   on `::before` gives exactly the item's padding box at any label width, and
-   the label's own colour transition is what carries the change.
-
-   No motion beyond the colour/opacity pair: a navigation item is tapped dozens
-   of times a day. */
-.m3-nav-item {
-    position: relative;
-    display: flex;
-    flex: 1 1 0%;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 2px;
-    min-height: 56px;
-    padding: 6px 8px 4px;
-    color: var(--md-sys-color-on-surface-variant);
-    background-color: transparent;
-    border: none;
-    /* Concentric with the bar: bar corner (28) minus the bar's 1px border plus
-       6px padding = 21. The radii have to share a centre, or the inner shape
-       reads as pasted on. */
-    border-radius: 21px;
-    font-family: var(--font-sans);
-    font-size: var(--md-sys-typescale-label-medium-size);
-    line-height: var(--md-sys-typescale-label-medium-line-height);
-    font-weight: var(--md-sys-typescale-label-medium-weight);
-    letter-spacing: var(--md-sys-typescale-label-medium-tracking);
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-    transition: color 150ms var(--ease-out);
-}
-/* The icon and label have to sit above the indicator. */
-.m3-nav-item > * { position: relative; }
-.m3-nav-item::before {
-    content: "";
-    position: absolute;
-    /* The item's own padding box: the pill wraps the icon and the label in one
-       shape, at whatever width the label needs. */
-    inset: 0;
-    /* Same concentric corner as the item — see the note there. */
-    border-radius: 21px;
-    background-color: var(--md-sys-color-secondary-container);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 150ms var(--ease-out);
-}
-.m3-nav-item[aria-current="page"]::before,
-.m3-nav-item.is-active::before { opacity: 1; }
-/* The label, not the item: the icon and the word are both inside the pill, so
-   both take the indicator's on-colour. Setting it on the item would also
-   recolour anything that escapes the pill. */
-.m3-nav-item[aria-current="page"],
-.m3-nav-item.is-active { color: var(--md-sys-color-on-secondary-container); }
-.m3-nav-item[aria-current="page"] svg,
-.m3-nav-item.is-active svg { color: var(--md-sys-color-on-secondary-container); }
-.m3-nav-item:disabled { opacity: var(--md-sys-state-disabled-opacity); cursor: not-allowed; }
-
-/* ── List item ───────────────────────────────────────────────────────────────
-   M3's list item: a row at least 56dp tall, a leading slot, a two-line text
-   block and a trailing slot. The supporting line is what makes a list of
-   settings scannable — the headline says what the row is, and the line under it
-   says what happens if you press it. */
-.m3-list-item {
-    display: flex;
-    align-items: center;
-    gap: var(--md-sys-space-4);
-    width: 100%;
-    min-height: 56px;
-    padding: var(--md-sys-space-3) var(--md-sys-space-4);
-    text-align: start;
-    color: var(--md-sys-color-on-surface);
-    background-color: transparent;
-    border: none;
-    border-bottom: 1px solid var(--md-sys-color-hairline);
-    font-family: var(--font-sans);
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-    transition: background-color 150ms var(--ease-out);
-}
-@media (hover: hover) and (pointer: fine) {
-    .m3-list-item:hover { background-color: var(--md-sys-color-wash); }
-}
-.m3-list-item:focus-visible { background-color: var(--md-sys-color-wash); }
-.m3-list-item-headline {
-    font-size: var(--md-sys-typescale-body-large-size);
-    line-height: var(--md-sys-typescale-body-large-line-height);
-    font-weight: 500;
-    letter-spacing: var(--md-sys-typescale-body-large-tracking);
-}
-.m3-list-item-support {
-    margin-top: 2px;
-    font-size: var(--md-sys-typescale-body-medium-size);
-    line-height: var(--md-sys-typescale-body-medium-line-height);
-    letter-spacing: var(--md-sys-typescale-body-medium-tracking);
-    color: var(--md-sys-color-on-surface-variant);
-}
-.m3-list-item-leading, .m3-list-item-trailing { flex: none; color: var(--md-sys-color-on-surface-variant); }
-
-/* ── Fade-in for server-arrived content ──────────────────────────────────────
-   A page that renders its frame before its data lands — the account page's
-   avatar and its dose/lab counts — otherwise swaps a placeholder for a number on
-   one frame, and the eye reads the swap as a flicker rather than an arrival. One
-   keyframe, run once, so the content eases in wherever it settles. `both` keeps
-   the start pose before the run, so the first paint is already transparent. */
-@keyframes m3-content-in {
-    from { opacity: 0; }
-    to   { opacity: 1; }
-}
-.m3-content-in {
-    animation: m3-content-in var(--duration-base) var(--ease-out) both;
-}
 
 @media (prefers-reduced-motion: reduce) {
     .modal-overlay,
     .modal-shell,
     .modal-shell-wide,
-    .m3-menu,
-    .dropdown-in,
-    .m3-panel-in,
     .view-enter-forward,
     .view-enter-backward {
         animation: none;
-    }
-    /* The floating toasts move by CSS transition, not keyframes, so disabling
-       `animation` does not touch them — this is the one place the preference has to
-       name them directly. The drag itself is left alone: a gesture the reader is
-       making with their own finger is not the app imposing motion on them. */
-    .floating-toast {
-        transition: none !important;
     }
     /* Turning the animation off is not enough for anything that animates *out*.
        The exit keyframes are what hides the surface, so with them disabled a
@@ -2848,12 +2218,6 @@ select,
     .modal-overlay[data-state="closed"],
     .modal-shell[data-state="closed"],
     .modal-shell-wide[data-state="closed"],
-    .m3-menu[data-state="closed"],
-    .dropdown-in[data-state="closed"] {
-        animation: none;
-        opacity: 0;
-        visibility: hidden;
-    }
     /* Hold a single resting pose instead of flicking between frames. */
     .px-ear-rest,
     .px-ear-twitch,
@@ -2886,8 +2250,7 @@ select,
     }
     .btn-primary,
     .btn-secondary,
-    .input-base,
-    .m3-menu-item {
+    .input-base {
         transition: none;
     }
     .btn-primary:active:not(:disabled),
@@ -2913,19 +2276,10 @@ select,
     /* The component layer. The press scale and the field strokes are
        transitions, so they are simply off; the focus ring is not motion and
        stays. */
-    .m3-btn,
-    .m3-btn::after,
-    .m3-nav-item,
-    .m3-nav-item::before,
-    .m3-list-item,
-    .m3-field,
     .btn-primary::after,
     .btn-secondary::after,
     .btn-ghost::after {
         transition: none;
-    }
-    .m3-btn:active:not(:disabled) {
-        transform: none;
     }
     /* The global press scale, off like the rest of the component layer's motion. */
     :where(button, [role="button"], [role="menuitem"], [role="tab"]):not(:disabled) {
@@ -2960,9 +2314,6 @@ select,
    exists so a row's highlight reaches the menu's own edge — that edge-to-edge
    block is the tap target — and scaling the row pulls the highlight a few
    pixels inward, opening exactly the gap the flush rule was written to close. */
-.m3-menu :where(button, [role="menuitem"]):not(:disabled):active {
-    transform: none;
-}
 
 /* ═══════════════════════════════════════════════════════════════════════════
    KEPT FROM THE REWRITE: the two animating components
@@ -3028,7 +2379,6 @@ select,
 /* Inside a filled button the indicator takes the button's own foreground: its
    default is the primary role, which is exactly what the button is filled with,
    so it would be invisible. */
-.m3-btn .m3-progress-circular { color: currentColor; }
 
 .m3-progress-circular circle {
     fill: none;
@@ -3106,11 +2456,9 @@ select,
 
    ── Shell placement ──────────────────────────────────────────────────────────
 
-   The shell is NOT fixed, and that is the decision that makes the rail work. As
-   a child of `.m3-shell-body` it is offset by the same 80px that moves the
-   content, so from 840 up the bar starts *beside* the rail rather than under it
-   — no second copy of the rail's width in this sheet, and no strip of bar behind
-   a panel that is opaque anyway. Below 840 it spans the width, edge to edge.
+   The shell is NOT fixed, and that is the decision that keeps the bar out of
+   the navigation's way: it occupies its own strip of the layout rather than
+   floating over anything. It spans the width, edge to edge.
 
    It is static, not fixed, so it occupies layout: it covers nothing, and it
    cannot collide with the floating bottom navigation, which is fixed to the

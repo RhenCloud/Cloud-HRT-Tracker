@@ -212,10 +212,8 @@ const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
  * Only runtime dependencies.
  *
  * devDependencies are excluded on purpose: they are build tools, not code that
- * ships, and listing them would bury the seven packages a reader can actually
- * find in the bundle under thirty they cannot. The one exception worth naming is
- * `lucide-react`, which is a *build-time input* to `scripts/gen-compat-icons.mjs`
- * — its output is what ships, so it stays out too.
+ * ships, and listing them would bury the packages a reader can actually
+ * find in the bundle under thirty they cannot.
  */
 const RUNTIME_LICENCES = Object.keys(pkg.dependencies ?? {})
     .sort((a, b) => a.localeCompare(b))

@@ -1111,12 +1111,9 @@ const AppContent = () => {
                     scrolling content, so it is in the shell rather than in a page.
 
                     In flow, not fixed: it takes its own strip of the layout, so it
-                    covers no row of the page, cannot collide with the floating
-                    bottom navigation (which is fixed to the viewport floor), and
-                    needs no z-index dance with the rail — as a child of
-                    `.m3-shell-body` it inherits the same 80px offset the content
-                    does, so from 840 up it starts beside the rail rather than
-                    under it. That strip is the element's own `height` and it is
+                    covers no row of the page and cannot collide with the floating
+                    bottom navigation (which is fixed to the viewport floor).
+                    That strip is the element's own `height` and it is
                     measured from the bar and tweened on the same token the bar
                     animates in on, so the page is pushed rather than jumped. See
                     the block in index.css. */}
