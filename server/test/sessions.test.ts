@@ -69,7 +69,7 @@ const listSessions = (token: string, userAgent?: string) =>
   call(base, '/auth/sessions', userAgent ? asDevice(userAgent, token) : { headers: authHeader(token) });
 
 test('the list names the caller and carries no credential', async () => {
-  resetRateLimits();
+  await resetRateLimits();
   const account = await registerAccount(base);
   const listed = await listSessions(account.token, 'FirstDevice/1.0');
 
@@ -86,7 +86,7 @@ test('the list names the caller and carries no credential', async () => {
 });
 
 test('the same device signing in twice is one row standing for both', async () => {
-  resetRateLimits();
+  await resetRateLimits();
   const account = await registerAccount(base);
   // Name the device on the unlock that registration left live, so both unlocks
   // carry it and the grouping has something to group.
@@ -105,7 +105,7 @@ test('the same device signing in twice is one row standing for both', async () =
 });
 
 test('signing out everywhere else ends the other devices and only those', async () => {
-  resetRateLimits();
+  await resetRateLimits();
   const account = await registerAccount(base);
   // A second unlock, distinguished by the user agent of its first request.
   const other = await signIn(base, account);
@@ -133,7 +133,7 @@ test('signing out everywhere else ends the other devices and only those', async 
 });
 
 test('one account cannot revoke another account session', async () => {
-  resetRateLimits();
+  await resetRateLimits();
   const owner = await registerAccount(base);
   const stranger = await registerAccount(base);
   const victim = await listSessions(stranger.token, 'Victim/1.0');
@@ -152,7 +152,7 @@ test('one account cannot revoke another account session', async () => {
 });
 
 test('revoking by id ends that device, and a request naming nothing is refused', async () => {
-  resetRateLimits();
+  await resetRateLimits();
   const account = await registerAccount(base);
   const other = await signIn(base, account);
   await listSessions(other.body.token, 'DropMe/1.0');

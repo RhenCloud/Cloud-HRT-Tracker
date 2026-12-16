@@ -187,7 +187,7 @@ test('the whole response is counts and one timestamp, with no identifier anywher
 });
 
 test('a burst of requests is throttled', async () => {
-  resetRateLimits();
+  await resetRateLimits();
   // The limit is 60/min. 70 requests must produce at least one 429, or an
   // unauthenticated endpoint counting table rows is free to hammer.
   const statuses: number[] = [];
@@ -199,7 +199,7 @@ test('a burst of requests is throttled', async () => {
 });
 
 test('the response is cacheable', async () => {
-  resetRateLimits();
+  await resetRateLimits();
   // `call` returns no headers, so this asserts the header the route sets through
   // a direct fetch — the point is that a status page's polling does not scan the
   // tables on every request.

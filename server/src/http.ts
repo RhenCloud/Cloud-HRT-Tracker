@@ -185,28 +185,67 @@ function applyCommonHeaders(req: IncomingMessage, res: ServerResponse): void {
  * spraying many accounts, while the per-account lockout stops a botnet focusing on
  * one. Neither alone is sufficient.
  *
- * `ponytail:` in-memory, per-process. Adequate for one instance; it does not
- * coordinate across instances. Move to Redis when more than one instance fronts the
- * same database.
+ * The counters live in Postgres rather than process memory. Two properties of the
+ * in-memory version were actively wrong for an abuse control: a restart zeroed
+ * every bucket, so the fixed window could be reset on demand; and a second
+ * instance fronting the same database would have doubled every quota without
+ * knowing it. The increment is one atomic statement — the count is raised by one
+ * inside the same UPDATE that reads it, so concurrent callers on any number of
+ * instances serialize on the row rather than losing each other's increments.
+ *
+ * If the database itself is unreachable the counter cannot be written, and the
+ * abuse it exists against cannot reach the database either — every route that
+ * needs this guard also needs the pool. So the fallback is the old in-memory
+ * counter, not a bypass: it throttles within the degraded window and the database
+ * resumes ownership as soon as it answers again.
  */
-const MAX_RATE_BUCKETS = 10_000;
-let nextRateSweepAt = 0;
-const attempts = new Map<string, { count: number; resetAt: number }>();
+const MAX_MEMORY_BUCKETS = 10_000;
+let nextMemorySweepAt = 0;
+const memoryBuckets = new Map<string, { count: number; resetAt: number }>();
 
-function rateLimited(key: string, max: number, windowMs: number): boolean {
+function rateLimitedInMemory(key: string, max: number, windowMs: number): boolean {
   const now = Date.now();
-  if (now >= nextRateSweepAt) {
-    nextRateSweepAt = now + 1_000;
-    for (const [k, entry] of attempts) if (entry.resetAt <= now) attempts.delete(k);
+  if (now >= nextMemorySweepAt) {
+    nextMemorySweepAt = now + 1_000;
+    for (const [k, entry] of memoryBuckets) if (entry.resetAt <= now) memoryBuckets.delete(k);
   }
-  const entry = attempts.get(key);
+  const entry = memoryBuckets.get(key);
   if (!entry || entry.resetAt <= now) {
-    if (!entry && attempts.size >= MAX_RATE_BUCKETS) return true;
-    attempts.set(key, { count: 1, resetAt: now + windowMs });
+    if (!entry && memoryBuckets.size >= MAX_MEMORY_BUCKETS) return true;
+    memoryBuckets.set(key, { count: 1, resetAt: now + windowMs });
     return false;
   }
   entry.count += 1;
   return entry.count > max;
+}
+
+async function rateLimited(key: string, max: number, windowMs: number): Promise<boolean> {
+  try {
+    const pool = getPool();
+    const { rows } = await pool.query<{ over: boolean }>(
+      `INSERT INTO rate_buckets (bucket, count, reset_at)
+       VALUES ($1, 1, now() + ($2 || ' milliseconds')::interval)
+       ON CONFLICT (bucket) DO UPDATE
+           -- A row whose window has closed restarts it; one still open increments.
+           SET count    = CASE WHEN rate_buckets.reset_at <= now() THEN 1 ELSE rate_buckets.count + 1 END,
+               reset_at = CASE WHEN rate_buckets.reset_at <= now()
+                               THEN now() + ($2 || ' milliseconds')::interval
+                               ELSE rate_buckets.reset_at END
+       RETURNING count > $3 AS over`,
+      [key, String(windowMs), max],
+    );
+    // Opportunistic cleanup: the table only grows while buckets are live, and a
+    // delete keyed on reset_at is indexed. Doing it here piggybacks on traffic
+    // instead of needing a sweeper process.
+    if (Math.random() < 0.01) {
+      void pool.query(`DELETE FROM rate_buckets WHERE reset_at <= now()`).catch(() => undefined);
+    }
+    return rows[0]?.over ?? true;
+  } catch {
+    // No database at all (unit tests, a misconfigured boot) or a momentarily
+    // unreachable one: the in-memory counter keeps the throttle in place either way.
+    return rateLimitedInMemory(key, max, windowMs);
+  }
 }
 
 const warnProxyMisconfiguration = createProxyMisconfigurationWarner();
@@ -833,7 +872,7 @@ export function createRequestHandler() {
         // handful of sequential scans, and an unthrottled endpoint that counts
         // every row in the table is a cheap way to load the database. Generous
         // enough that the status page's polling is nowhere near it.
-        if (rateLimited(`stats:${clientIp(req)}`, 60, 60_000)) {
+        if (await rateLimited(`stats:${clientIp(req)}`, 60, 60_000)) {
           return fail(res, 429, 'too many requests; try again shortly');
         }
         // No identifiers leave this route — see `publicStats` for what is and is
@@ -846,7 +885,7 @@ export function createRequestHandler() {
       // --- Auth: registration -----------------------------------------------
       if (path === '/auth/register' && req.method === 'POST') {
         const limits = getConfig().rateLimits;
-        if (rateLimited(`register:${clientIp(req)}`, limits.register, limits.windowMs)) {
+        if (await rateLimited(`register:${clientIp(req)}`, limits.register, limits.windowMs)) {
           return fail(res, 429, 'too many attempts; try again shortly');
         }
         const body = (await readBody(req)) as
@@ -874,7 +913,7 @@ export function createRequestHandler() {
       // --- Auth: sign-in ---------------------------------------------------
       if (path === '/auth/login' && req.method === 'POST') {
         const limits = getConfig().rateLimits;
-        if (rateLimited(`login:${clientIp(req)}`, limits.login, limits.windowMs)) {
+        if (await rateLimited(`login:${clientIp(req)}`, limits.login, limits.windowMs)) {
           return fail(res, 429, 'too many attempts; try again shortly');
         }
         const body = (await readBody(req)) as
@@ -910,7 +949,7 @@ export function createRequestHandler() {
         // whatever rate the socket allows. Keyed by account rather than address: the
         // attacker can change address, and everyone behind one carrier NAT would share
         // the address's budget.
-        if (rateLimited(`password:${ctx.userId}`, 10, 60_000)) {
+        if (await rateLimited(`password:${ctx.userId}`, 10, 60_000)) {
           return fail(res, 429, 'too many attempts, try again later');
         }
         const body = (await readBody(req)) as { current_password?: unknown; new_password?: unknown } | undefined;
@@ -927,13 +966,13 @@ export function createRequestHandler() {
       // rides the login rate bucket, not an unbounded one.
       if (path === '/auth/keys/rotate' && req.method === 'POST') {
         const limits = getConfig().rateLimits;
-        if (rateLimited(`rotate-ip:${clientIp(req)}`, limits.login, limits.windowMs)) {
+        if (await rateLimited(`rotate-ip:${clientIp(req)}`, limits.login, limits.windowMs)) {
           return fail(res, 429, 'too many attempts, try again later');
         }
         const ctx = await contextFor(req);
         if (!ctx) return fail(res, 401, 'authentication required');
         const body = (await readBody(req)) as { password?: unknown } | undefined;
-        if (rateLimited(`rotate-account:${ctx.userId}`, limits.login, limits.windowMs)) {
+        if (await rateLimited(`rotate-account:${ctx.userId}`, limits.login, limits.windowMs)) {
           return fail(res, 429, 'too many attempts, try again later');
         }
         const result = await AccountService.rotateKeys(ctx, body?.password);
@@ -950,7 +989,7 @@ export function createRequestHandler() {
         // Unauthenticated and it writes a row per call, so it takes the register
         // bucket rather than none at all.
         const startLimits = getConfig().rateLimits;
-        if (rateLimited(`oauth-start:${clientIp(req)}`, startLimits.register, startLimits.windowMs)) {
+        if (await rateLimited(`oauth-start:${clientIp(req)}`, startLimits.register, startLimits.windowMs)) {
           return fail(res, 429, 'too many attempts; try again shortly');
         }
         const wantsLink = url.searchParams.get('purpose') === 'link';
@@ -959,29 +998,33 @@ export function createRequestHandler() {
           const ctx = await requireSessionCtx();
           if (!ctx) return;
           userId = ctx.userId;
-        } else if (url.searchParams.get('intent') === 'register') {
-          // Human verification, asked for only when the caller says it is signing up.
-          //
-          // Not on every login start, deliberately: a provider sign-in is the *only*
-          // way into an account created through a provider, and those accounts have
-          // no password. Gating that would mean a blocked or adblocked Turnstile
-          // locks the account's owner out of their own records. So the challenge is
-          // tied to the path that creates an account, where bulk abuse actually is —
-          // and `intent` is a claim the client makes, so a script that omits it skips
-          // this check. That is the honest bound of this gate: it stops form-driven
-          // abuse and scripted signup from the app, not a determined client.
-          const human = await verifyTurnstile(
-            url.searchParams.get('turnstile_token'),
-            ['oauth', 'register'],
-            clientIp(req),
-          );
+        }
+        // Human verification, asked for when the caller says it is signing up — and
+        // verified whenever a token arrives either way, because the result is recorded
+        // on the state row and enforced in the callback at the moment an account would
+        // be created. `intent` remains a client claim, but it no longer carries the
+        // gate: a script that omits it gets an authorization URL exactly as before,
+        // and then watches the callback refuse to create the account.
+        //
+        // Not on every login start, deliberately: a provider sign-in is the *only*
+        // way into an account created through a provider, and those accounts have
+        // no password. Gating the start itself would mean a blocked or adblocked
+        // Turnstile locks the account's owner out of their own records. The callback
+        // enforcement cannot do that, because signing in to an existing account never
+        // reaches the creation step.
+        let turnstileVerified = false;
+        const turnstileToken = url.searchParams.get('turnstile_token');
+        if (url.searchParams.get('intent') === 'register' || turnstileToken) {
+          const human = await verifyTurnstile(turnstileToken, ['oauth', 'register'], clientIp(req));
           if (!human.ok) return fail(res, 403, human.error);
+          turnstileVerified = human.value === true;
         }
         const result = await AccountService.startGoogleAuthorization({
           purpose: wantsLink ? 'link' : 'login',
           sessionToken: wantsLink ? bearer(req) : undefined,
           userId,
           returnUri: oauthReturnUri(url.searchParams.get('return_uri')),
+          turnstileVerified,
         });
         if (!result.ok) return fail(res, 400, result.error);
         return send(res, 200, { authorize_url: result.value.authorizeUrl });
@@ -1023,7 +1066,7 @@ export function createRequestHandler() {
         // Same reasoning as the Google route above: unauthenticated and it writes a
         // row, so it rides the register bucket.
         const xStartLimits = getConfig().rateLimits;
-        if (rateLimited(`oauth-start:${clientIp(req)}`, xStartLimits.register, xStartLimits.windowMs)) {
+        if (await rateLimited(`oauth-start:${clientIp(req)}`, xStartLimits.register, xStartLimits.windowMs)) {
           return fail(res, 429, 'too many attempts; try again shortly');
         }
         const wantsLink = url.searchParams.get('purpose') === 'link';
@@ -1032,21 +1075,22 @@ export function createRequestHandler() {
           const ctx = await requireSessionCtx();
           if (!ctx) return;
           userId = ctx.userId;
-        } else if (url.searchParams.get('intent') === 'register') {
-          // See the Google route above: same gate, same reason, and the same
-          // deliberate exemption for a plain sign-in.
-          const human = await verifyTurnstile(
-            url.searchParams.get('turnstile_token'),
-            ['oauth', 'register'],
-            clientIp(req),
-          );
+        }
+        // See the Google route above: same verification, same recording on the state
+        // row, and the same enforcement deferred to the creation step in the callback.
+        let turnstileVerified = false;
+        const turnstileToken = url.searchParams.get('turnstile_token');
+        if (url.searchParams.get('intent') === 'register' || turnstileToken) {
+          const human = await verifyTurnstile(turnstileToken, ['oauth', 'register'], clientIp(req));
           if (!human.ok) return fail(res, 403, human.error);
+          turnstileVerified = human.value === true;
         }
         const result = await AccountService.startXAuthorization({
           purpose: wantsLink ? 'link' : 'login',
           sessionToken: wantsLink ? bearer(req) : undefined,
           userId,
           returnUri: oauthReturnUri(url.searchParams.get('return_uri')),
+          turnstileVerified,
         });
         if (!result.ok) return fail(res, 400, result.error);
         // JSON rather than a 302: the app decides how to present it, and a redirect
@@ -1121,7 +1165,7 @@ export function createRequestHandler() {
       if (path === '/auth/account/delete' && req.method === 'POST') {
         // Rate limited like sign-in: guessing a password here is the same attack, and
         // the per-account lockout in `deleteAccount` is the other half of the pair.
-        if (rateLimited(`delete:${clientIp(req)}`, getConfig().rateLimits.login, getConfig().rateLimits.windowMs)) {
+        if (await rateLimited(`delete:${clientIp(req)}`, getConfig().rateLimits.login, getConfig().rateLimits.windowMs)) {
           return fail(res, 429, 'too many attempts; try again shortly');
         }
         const ctx = await requireSessionCtx();
@@ -1205,7 +1249,7 @@ export function createRequestHandler() {
         // per minute is far more than a page of avatars costs — a browser revalidates
         // one per image and the 304 is the common case — while still bounding a host
         // that is walking the space or using us as a bandwidth amplifier.
-        if (rateLimited(`avatar:${clientIp(req)}`, 300, 60_000)) {
+        if (await rateLimited(`avatar:${clientIp(req)}`, 300, 60_000)) {
           res.setHeader('Retry-After', '60');
           return fail(res, 429, 'too many requests; try again shortly');
         }
@@ -1650,7 +1694,7 @@ export function createRequestHandler() {
       // password guessing is prevented by link-scoped exponential lockout on the share row.
       if (path === '/api/shares/access' && req.method === 'POST') {
         const limits = getConfig().rateLimits;
-        if (rateLimited(`share:${clientIp(req)}`, limits.login, limits.windowMs)) {
+        if (await rateLimited(`share:${clientIp(req)}`, limits.login, limits.windowMs)) {
           return fail(res, 429, 'too many attempts; try again shortly');
         }
         const body = (await readBody(req, 16_384)) as
@@ -1753,8 +1797,8 @@ export function createRequestHandler() {
         // Two gates: a burst limit, then an hourly one. Each attempt can fan out to
         // four RPC endpoints, so a single script must not be able to spend the shared
         // chain-verification budget.
-        if (rateLimited(`supporters-burst:${ip}`, 3, 60_000)
-          || rateLimited(`supporters:${ip}`, 10, 3_600_000)) {
+        if (await rateLimited(`supporters-burst:${ip}`, 3, 60_000)
+          || await rateLimited(`supporters:${ip}`, 10, 3_600_000)) {
           return fail(res, 429, 'too many applications; try again later', { code: 'RATE_LIMITED' });
         }
         const body = (await readBody(req, 8_192)) as
@@ -2019,9 +2063,15 @@ export function startServer(port = getConfig().port): ReturnType<typeof createHt
  * available operationally to clear a burst after a false positive — the alternative
  * is an operator restarting the process to unblock a user.
  */
-export function resetRateLimits(): void {
-  attempts.clear();
-  nextRateSweepAt = 0;
+/** Test-only: zero every bucket, in the database and in the degraded-mode fallback. */
+export async function resetRateLimits(): Promise<void> {
+  memoryBuckets.clear();
+  nextMemorySweepAt = 0;
+  try {
+    await getPool().query(`DELETE FROM rate_buckets`);
+  } catch {
+    // No database in this process — nothing further to reset.
+  }
 }
 
 export { closeSession, openSession };

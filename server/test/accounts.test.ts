@@ -95,7 +95,7 @@ async function createAccount(): Promise<{ username: string; password: string; to
 // ---------------------------------------------------------------------------
 
 test('registration returns a usable session', async () => {
-  resetRateLimits();
+  await resetRateLimits();
   const username = `r${Date.now().toString(36)}`;
   const reg = await call(base, '/auth/register', json({ username, password: 'a-good-password-1' }));
 
@@ -741,7 +741,7 @@ test('the per-IP limiter refuses a burst of sign-in attempts', async () => {
     sessionTtlMinutes: 30,
     rateLimits: { register: 3, login: 3, windowMs: 60_000 },
   });
-  resetRateLimits();
+  await resetRateLimits();
   try {
     const statuses: number[] = [];
     for (let i = 0; i < 5; i++) {
@@ -752,7 +752,7 @@ test('the per-IP limiter refuses a burst of sign-in attempts', async () => {
     assert.ok(statuses.slice(3).every((s) => s === 429), `the rest are limited: ${statuses}`);
     assert.match(statuses.length ? '' : '', /$/); // no-op keeps the shape readable
   } finally {
-    resetRateLimits();
+    await resetRateLimits();
     setConfigForTesting({
       publicOrigin: PUBLIC_ORIGIN,
       apiOrigin: API_ORIGIN,

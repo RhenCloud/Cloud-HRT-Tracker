@@ -73,8 +73,8 @@ after(async () => {
   await teardown(server, pg);
 });
 
-beforeEach(() => {
-  resetRateLimits();
+beforeEach(async () => {
+  await resetRateLimits();
   __setFcmFetchForTest(null);
 });
 

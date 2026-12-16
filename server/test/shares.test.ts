@@ -339,7 +339,7 @@ test('the access route is rate-limited, because guessing tokens is the threat', 
     sessionTtlMinutes: 30,
     rateLimits: { register: 1000, login: 5, windowMs: 60_000 },
   });
-  resetRateLimits();
+  await resetRateLimits();
 
   const attempts = [];
   for (let i = 0; i < 12; i++) {
@@ -371,7 +371,7 @@ test('a weak password (<40 bits entropy) is refused at share creation', async ()
     sessionTtlMinutes: 30,
     rateLimits: { register: 1000, login: 1000, windowMs: 60_000 },
   });
-  resetRateLimits();
+  await resetRateLimits();
 
   const account = await registerAccount(base, { username: 'sharer_weak_pwd' });
 
@@ -411,7 +411,7 @@ test('per-share lockout triggers after 5 misses and viewerPass allows unlocked r
     sessionTtlMinutes: 30,
     rateLimits: { register: 1000, login: 1000, windowMs: 60_000 },
   });
-  resetRateLimits();
+  await resetRateLimits();
 
   const account = await registerAccount(base, { username: 'sharer_lockout' });
   const strongPassword = 'correct-horse-battery-99';

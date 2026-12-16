@@ -321,6 +321,19 @@ CREATE TABLE IF NOT EXISTS oauth_states (
     consumed_at     timestamptz
 );
 CREATE INDEX IF NOT EXISTS idx_oauth_states_expires ON oauth_states(expires_at);
+-- Fixed-window rate-limit counters. These used to live in process memory, which
+-- meant a restart zeroed every bucket and a second instance doubled every quota;
+-- the counters are abuse controls, so they belong where the rest of the abuse
+-- controls (the per-account lockout) already live. Rows are keyed by bucket name
+-- plus subject, and a row's window is self-contained, so cleanup is a delete by
+-- reset_at with no coordination.
+CREATE TABLE IF NOT EXISTS rate_buckets (
+    bucket      text PRIMARY KEY,
+    count       integer NOT NULL,
+    reset_at    timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_rate_buckets_reset ON rate_buckets(reset_at);
+
 -- Bring a database created by an earlier revision up to the shape above.
 ALTER TABLE oauth_states ADD COLUMN IF NOT EXISTS provider varchar(32) NOT NULL DEFAULT 'x';
 -- Google has no PKCE, so its rows carry no verifier. X's path still sets one.

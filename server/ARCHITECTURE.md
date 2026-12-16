@@ -217,8 +217,10 @@ Marked in code as `ponytail:` where they appear. The ones that matter operationa
 - **Unlock sessions are in-memory and per-process.** A restart revokes every
   unlock (the conservative direction). Multi-instance deployments need a shared
   session store or sticky routing.
-- **Rate limiting is in-memory and per-process.** Fine for one instance against
-  credential stuffing; it does not coordinate across instances.
+- **Unlock sessions are the remaining in-memory abuse control.** The rate-limit
+  counters moved into Postgres (`rate_buckets`), so a restart no longer zeroes
+  them and additional instances share one budget; what is still per-process is
+  only the unlock sessions listed above.
 - **Import decrypts and writes record by record.** A five-year history imports in
   a few seconds. A bulk path would be the fix if this ever needs to be fast.
 - **`stats.trough` is the minimum over the requested window, which includes any

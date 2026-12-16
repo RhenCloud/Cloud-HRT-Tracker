@@ -73,7 +73,7 @@ async function metadataFor(userId: string) {
 }
 
 test('every account stores a server wrapper, and the deployment key opens the same DEK', async () => {
-  resetRateLimits();
+  await resetRateLimits();
   const account = await registerAccount(base);
   const metadata = await metadataFor(account.userId);
 
@@ -90,7 +90,7 @@ test('every account stores a server wrapper, and the deployment key opens the sa
 });
 
 test('the legacy wrapped_dek column mirrors the password wrapper', async () => {
-  resetRateLimits();
+  await resetRateLimits();
   const account = await registerAccount(base);
   const metadata = await metadataFor(account.userId);
 
@@ -105,7 +105,7 @@ test('the legacy wrapped_dek column mirrors the password wrapper', async () => {
 });
 
 test('an X sign-in reaches the records, because the deployment holds the key', async () => {
-  resetRateLimits();
+  await resetRateLimits();
 
   const account = await registerAccount(base);
   const token = await xSignInRedeem(await getUser(account.username));
@@ -115,7 +115,7 @@ test('an X sign-in reaches the records, because the deployment holds the key', a
 });
 
 test('a durable token keeps reaching the records after the session that minted it ends', async () => {
-  resetRateLimits();
+  await resetRateLimits();
 
   const account = await registerAccount(base);
   const minted = await call(base, '/api/tokens', json({ name: 'agent' }, account.token));
@@ -135,7 +135,7 @@ test('a durable token keeps reaching the records after the session that minted i
 });
 
 test('the password still opens the data on its own', async () => {
-  resetRateLimits();
+  await resetRateLimits();
   const account = await registerAccount(base);
   const signInResult = await signIn(base, account);
   assert.equal(signInResult.status, 200, 'the password is the user unlocking their own data');

@@ -21,7 +21,7 @@ test('HTTP ingress enforces identity boundaries and consistently reports oversiz
         sessionTtlMinutes: 30,
         rateLimits: { login: 2, register: 10, windowMs: 60_000 },
     });
-    resetRateLimits();
+    await resetRateLimits();
     const handle = createRequestHandler();
     const server = createServer((req, res) => void handle(req, res));
     server.listen(0, '127.0.0.1');
@@ -77,6 +77,6 @@ test('HTTP ingress enforces identity boundaries and consistently reports oversiz
         }
     } finally {
         await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
-        resetRateLimits();
+        await resetRateLimits();
     }
 });
