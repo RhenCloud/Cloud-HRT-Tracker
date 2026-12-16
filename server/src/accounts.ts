@@ -894,6 +894,8 @@ export const AccountService = {
     userId?: string;
     sessionToken?: string;
     returnUri?: string;
+    /** The start passed human verification — recorded so the callback can enforce it. */
+    turnstileVerified?: boolean;
   }): Promise<Result<{ authorizeUrl: string; state: string }>> {
     const config = getConfig().x;
     if (!isXConfigured(config)) {
@@ -910,10 +912,11 @@ export const AccountService = {
     // they go before a new one is added. The index on expires_at makes this cheap.
     await getPool().query(`DELETE FROM oauth_states WHERE expires_at <= now()`);
     await getPool().query(
-      `INSERT INTO oauth_states (state, code_verifier, purpose, user_id, expires_at, return_uri, link_session_hash)
-       VALUES ($1, $2, $3, $4, now() + ($5 || ' milliseconds')::interval, $6, $7)`,
+      `INSERT INTO oauth_states (state, code_verifier, purpose, user_id, expires_at, return_uri, link_session_hash, turnstile_verified)
+       VALUES ($1, $2, $3, $4, now() + ($5 || ' milliseconds')::interval, $6, $7, $8)`,
       [state, codeVerifier, opts.purpose, opts.userId ?? null, String(OAUTH_STATE_TTL_MS), opts.returnUri ?? null,
-       opts.sessionToken ? createHash('sha256').update(opts.sessionToken).digest('hex') : null],
+       opts.sessionToken ? createHash('sha256').update(opts.sessionToken).digest('hex') : null,
+       opts.turnstileVerified === true],
     );
 
     return {
@@ -960,10 +963,11 @@ export const AccountService = {
       purpose: 'login' | 'link';
       user_id: string | null;
       return_uri: string | null; link_session_hash: string | null;
+      turnstile_verified: boolean;
     }>(
       `UPDATE oauth_states SET consumed_at = now()
         WHERE state = $1 AND provider = 'x' AND consumed_at IS NULL AND expires_at > now()
-        RETURNING code_verifier, purpose, user_id, return_uri, link_session_hash`,
+        RETURNING code_verifier, purpose, user_id, return_uri, link_session_hash, turnstile_verified`,
       [query.state],
     );
     if (rows.length === 0) {
@@ -1048,6 +1052,16 @@ export const AccountService = {
 
     // --- First time seeing this X account: create the account ---
     //
+    // This is where the human-verification gate actually lives. At the start route it
+    // could only ever ride on `intent: 'register'`, which is a claim the client makes —
+    // a script that omits it skipped the challenge entirely. Here the claim no longer
+    // matters: an account is about to be created, and if this flow never passed
+    // verification, it does not get one. A sign-in to an account that already exists
+    // never reaches this line, so a person whose widget is blocked is locked out of
+    // registering, never out of their own records.
+    if (!pending.turnstile_verified && getConfig().turnstile) {
+      return { ok: false, error: 'human verification is required to create an account' };
+    }
     // Usable immediately. The prompt to bind a fallback comes from
     // `/auth/login-methods` reporting `recovery_risk`, and gates *records* rather than
     // the account — see `requireBoundCtx`.
@@ -1070,6 +1084,8 @@ export const AccountService = {
     userId?: string;
     sessionToken?: string;
     returnUri?: string;
+    /** The start passed human verification — recorded so the callback can enforce it. */
+    turnstileVerified?: boolean;
   }): Promise<Result<{ authorizeUrl: string; state: string }>> {
     const config = getConfig().google;
     if (!isGoogleConfigured(config)) {
@@ -1088,10 +1104,11 @@ export const AccountService = {
     // they go before a new one is added. The index on expires_at makes this cheap.
     await getPool().query(`DELETE FROM oauth_states WHERE expires_at <= now()`);
     await getPool().query(
-      `INSERT INTO oauth_states (state, code_verifier, purpose, provider, user_id, expires_at, return_uri, link_session_hash)
-       VALUES ($1, $2, $3, 'google', $4, now() + ($5 || ' milliseconds')::interval, $6, $7)`,
+      `INSERT INTO oauth_states (state, code_verifier, purpose, provider, user_id, expires_at, return_uri, link_session_hash, turnstile_verified)
+       VALUES ($1, $2, $3, 'google', $4, now() + ($5 || ' milliseconds')::interval, $6, $7, $8)`,
       [state, nonce, opts.purpose, opts.userId ?? null, String(OAUTH_STATE_TTL_MS), opts.returnUri ?? null,
-       opts.sessionToken ? createHash('sha256').update(opts.sessionToken).digest('hex') : null],
+       opts.sessionToken ? createHash('sha256').update(opts.sessionToken).digest('hex') : null,
+       opts.turnstileVerified === true],
     );
 
     return {
@@ -1126,11 +1143,12 @@ export const AccountService = {
     // the exchange below fails.
     const { rows } = await getPool().query<{
       purpose: 'login' | 'link'; user_id: string | null; code_verifier: string | null; provider: string; return_uri: string | null; link_session_hash: string | null;
+      turnstile_verified: boolean;
     }>(
       `UPDATE oauth_states
           SET consumed_at = now()
         WHERE state = $1 AND consumed_at IS NULL AND expires_at > now()
-        RETURNING purpose, user_id, code_verifier, provider, return_uri, link_session_hash`,
+        RETURNING purpose, user_id, code_verifier, provider, return_uri, link_session_hash, turnstile_verified`,
       [query.state],
     );
     const pending = rows[0];
@@ -1210,6 +1228,12 @@ export const AccountService = {
       return { ok: true, value: { outcome: 'login', oneTimeCode: issueOneTimeCode(userId), returnUri: pending.return_uri ?? undefined } };
     }
 
+    // Same gate as X's: verification is enforced at the moment an account would be
+    // created, not at the start, because the start can only read the client's claim.
+    // An existing account's sign-in never reaches this line.
+    if (!pending.turnstile_verified && getConfig().turnstile) {
+      return { ok: false, error: 'human verification is required to create an account' };
+    }
     const created = await this.createAccountFromOAuth('google', profile);
     if (!created.ok) return created;
     return { ok: true, value: { outcome: 'login', oneTimeCode: issueOneTimeCode(created.value.id), returnUri: pending.return_uri ?? undefined } };

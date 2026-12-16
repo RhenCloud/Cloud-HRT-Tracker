@@ -196,7 +196,7 @@ test('the Google authorize request asks for the scope the picture needs', async 
 });
 
 test('a Google picture is copied at sign-in and served from our own origin', async () => {
-  resetRateLimits();
+  await resetRateLimits();
   const signIn = await googleSignIn({
     sub: `goog-avatar-${Date.now()}`,
     picture: 'https://cdn.example.test/photo.png',
@@ -241,7 +241,7 @@ test('each linked provider is addressable for its own picture', async () => {
   // not look the same on both. The account-wide URL answers "newest picture"; a row
   // asking for one provider must get *that* provider's, or nothing — never the other
   // one's face, which is what shipping the account-wide URL to both rows would do.
-  resetRateLimits();
+  await resetRateLimits();
   const signIn = await googleSignIn({
     sub: `goog-per-provider-${Date.now()}`,
     picture: 'https://cdn.example.test/row.png',
@@ -285,7 +285,7 @@ test('each linked provider is addressable for its own picture', async () => {
 });
 
 test('a failed fetch costs the picture, never the sign-in', async () => {
-  resetRateLimits();
+  await resetRateLimits();
   const signIn = await googleSignIn({
     sub: `goog-broken-${Date.now()}`,
     picture: 'https://cdn.example.test/missing.png',
@@ -306,7 +306,7 @@ test('a failed fetch costs the picture, never the sign-in', async () => {
 });
 
 test('a non-image answer is refused, so an error page cannot become an avatar', async () => {
-  resetRateLimits();
+  await resetRateLimits();
   const signIn = await googleSignIn({
     sub: `goog-html-${Date.now()}`,
     picture: 'https://cdn.example.test/error.png',
@@ -323,7 +323,7 @@ test('a non-image answer is refused, so an error page cannot become an avatar', 
 });
 
 test('the avatar route is scoped to the account that owns it', async () => {
-  resetRateLimits();
+  await resetRateLimits();
   const first = await googleSignIn({ sub: `goog-own-${Date.now()}`, picture: 'https://cdn.example.test/a.png' });
   try {
     const summary = await call(base, '/auth/account', { headers: { Authorization: `Bearer ${first.token}` } });
@@ -345,7 +345,7 @@ test('the avatar route is scoped to the account that owns it', async () => {
 });
 
 test('a stored avatar revalidates instead of re-downloading', async () => {
-  resetRateLimits();
+  await resetRateLimits();
   const signIn = await googleSignIn({ sub: `goog-etag-${Date.now()}`, picture: 'https://cdn.example.test/e.png' });
   try {
     const summary = await call(base, '/auth/account', { headers: { Authorization: `Bearer ${signIn.token}` } });
@@ -373,7 +373,7 @@ test('the unauthenticated avatar route is rate-limited per address', async () =>
   // This is the one route over account data that has no session to throttle, so a
   // caller can walk ids as fast as the socket allows. The miss is counted on purpose:
   // enumerating ids is cheap precisely because most of them do not exist.
-  resetRateLimits();
+  await resetRateLimits();
   const missing = `${base}/auth/avatar/00000000-0000-4000-8000-000000000001`;
   try {
     for (let index = 0; index < 300; index++) {
@@ -385,7 +385,7 @@ test('the unauthenticated avatar route is rate-limited per address', async () =>
     assert.equal(limited.headers.get('retry-after'), '60');
   } finally {
     // The bucket is process-wide; leaving it closed would make every later test 429.
-    resetRateLimits();
+    await resetRateLimits();
   }
 });
 
@@ -446,5 +446,126 @@ test('a URL the provider calls a picture is not trusted to be one', async () => 
     assert.equal(image?.contentType, 'image/png');
   } finally {
     ok.restore();
+  }
+});
+
+test('a new account cannot be created through a start that never passed verification', async () => {
+  // The gate the audit flagged: `intent: 'register'` is a claim the client makes,
+  // so the enforcement moved to the callback, where the account would actually be
+  // created. These three cases run with Turnstile *configured*, because that is
+  // the only deployment the gate exists for — the rest of the suite runs with it
+  // off, where skipping is the correct behaviour.
+  const { getConfig } = await import('../src/config.ts');
+  const config = getConfig();
+  setConfigForTesting({
+    ...config,
+    turnstile: { secret: 'test-turnstile-secret', hostnames: ['hrt.test'] },
+  });
+  try {
+    await resetRateLimits();
+
+    // No intent, no token — exactly what a script omitting the claim sends. The
+    // start succeeds (it always did); the refusal comes at creation time.
+    const start = await call(base, '/auth/google/start');
+    assert.equal(start.status, 200);
+    const state = new URL(start.body.authorize_url).searchParams.get('state')!;
+    const nonce = new URL(start.body.authorize_url).searchParams.get('nonce')!;
+
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.startsWith('https://oauth2.googleapis.com/token')) {
+        return new Response(JSON.stringify({
+          id_token: googleIdToken(`goog-gated-${Date.now()}`, null, nonce),
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      return realFetch(input as RequestInfo, init);
+    }) as typeof fetch;
+    const callback = await fetch(`${base}/auth/google/callback?code=stub&state=${encodeURIComponent(state)}`, {
+      redirect: 'manual',
+    });
+    globalThis.fetch = realFetch;
+
+    const landed = new URL(callback.headers.get('location')!);
+    assert.equal(landed.searchParams.get('code'), null, 'no one-time code is issued');
+    assert.match(landed.searchParams.get('error') ?? '', /verification/, 'the refusal names the missing verification');
+  } finally {
+    setConfigForTesting({ ...getConfig(), turnstile: null });
+  }
+});
+
+test('verification at the start is recorded and account creation proceeds', async () => {
+  const { getConfig } = await import('../src/config.ts');
+  const config = getConfig();
+  setConfigForTesting({
+    ...config,
+    turnstile: { secret: 'test-turnstile-secret', hostnames: ['hrt.test'] },
+  });
+  // Cloudflare's siteverify is stubbed to accept the token the client sends.
+  const { __setTurnstileFetchForTest } = await import('../src/turnstile.ts');
+  __setTurnstileFetchForTest((async () => new Response(
+    JSON.stringify({ success: true, action: 'register', hostname: 'hrt.test' }),
+    { status: 200, headers: { 'Content-Type': 'application/json' } },
+  )) as unknown as typeof fetch);
+  try {
+    await resetRateLimits();
+    // The client sends intent=register plus the widget token, as the real form does.
+    const start = await call(base, '/auth/google/start?intent=register&turnstile_token=widget-token');
+    assert.equal(start.status, 200, JSON.stringify(start.body));
+    const authorize = new URL(start.body.authorize_url);
+    const state = authorize.searchParams.get('state')!;
+    const nonce = authorize.searchParams.get('nonce')!;
+
+    const realFetch = globalThis.fetch;
+    const sub = `goog-verified-${Date.now()}`;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.startsWith('https://oauth2.googleapis.com/token')) {
+        return new Response(JSON.stringify({ id_token: googleIdToken(sub, null, nonce) }), {
+          status: 200, headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return realFetch(input as RequestInfo, init);
+    }) as typeof fetch;
+    const callback = await fetch(`${base}/auth/google/callback?code=stub&state=${encodeURIComponent(state)}`, {
+      redirect: 'manual',
+    });
+    globalThis.fetch = realFetch;
+
+    const landed = new URL(callback.headers.get('location')!);
+    assert.ok(landed.searchParams.get('code'), 'the account is created and the one-time code is issued');
+    assert.equal(landed.searchParams.get('error'), null);
+  } finally {
+    __setTurnstileFetchForTest(null);
+    setConfigForTesting({ ...getConfig(), turnstile: null });
+  }
+});
+
+test('signing in to an existing provider account is never gated', async () => {
+  // First create the account while Turnstile is off (the rest of the suite's mode),
+  // then turn it on and sign in again without any token: the owner of an existing
+  // account must not be locked out by a challenge their browser cannot solve.
+  await resetRateLimits();
+  const sub = `goog-returning-${Date.now()}`;
+  const first = await googleSignIn({ sub, picture: null });
+  first.cdn.restore();
+  assert.ok(first.token, 'the account exists now');
+
+  const { getConfig } = await import('../src/config.ts');
+  const config = getConfig();
+  setConfigForTesting({
+    ...config,
+    turnstile: { secret: 'test-turnstile-secret', hostnames: ['hrt.test'] },
+  });
+  try {
+    await resetRateLimits();
+    const again = await googleSignIn({ sub, picture: null });
+    try {
+      assert.ok(again.token, 'a returning sign-in passes with no verification at all');
+    } finally {
+      again.cdn.restore();
+    }
+  } finally {
+    setConfigForTesting({ ...getConfig(), turnstile: null });
   }
 });

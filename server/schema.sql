@@ -327,6 +327,11 @@ ALTER TABLE oauth_states ADD COLUMN IF NOT EXISTS provider varchar(32) NOT NULL 
 ALTER TABLE oauth_states ALTER COLUMN code_verifier DROP NOT NULL;
 ALTER TABLE oauth_states ADD COLUMN IF NOT EXISTS return_uri text;
 ALTER TABLE oauth_states ADD COLUMN IF NOT EXISTS link_session_hash text;
+-- Whether the start of this flow passed human verification. It is recorded rather
+-- than enforced at the start route because `intent: 'register'` is a client claim:
+-- the enforcement point is the moment an account would actually be created, in the
+-- callback, where the claim no longer matters.
+ALTER TABLE oauth_states ADD COLUMN IF NOT EXISTS turnstile_verified boolean NOT NULL DEFAULT false;
 
 -- ---------------------------------------------------------------------------
 -- Health records — encrypted at rest
