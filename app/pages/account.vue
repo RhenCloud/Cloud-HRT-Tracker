@@ -160,6 +160,8 @@ const lastSyncedLabel = computed(() => {
             </div>
         </UCard>
 
+        <SharePanel />
+
         <!-- Data export: always available, signed in or not — the local store is the plaintext source. -->
         <UCard>
             <div class="flex items-center justify-between">
