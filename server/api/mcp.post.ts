@@ -23,7 +23,7 @@ import { resolveDek } from '../utils/apiAuth';
 import { decryptRow } from '../utils/mcpData';
 import { useDb } from '../utils/db';
 import { runSimulation, interpolateConcentration_E2 } from '../../app/domain/logic';
-import type { DoseEvent } from '../../app/domain/logic';
+import type { DoseEvent, LabResult } from '../../app/domain/logic';
 import { dekEncrypt } from '../utils/keyCrypto';
 
 /**
@@ -123,12 +123,12 @@ const TOOLS = [
         name: 'hana_predict_levels',
         title: 'Predict hormone levels',
         description:
-            'Simulated estradiol (or testosterone) concentration from the logged doses, ' +
-            'using the built-in pharmacokinetic engine. Reports the level now and at a few ' +
-            'horizons. IMPORTANT: this is the UNCALIBRATED population model — if the user ' +
-            'has calibration enabled in the app, what they see on their chart will differ, ' +
-            'usually for good reason. The numbers here are the estimate before personal ' +
-            'correction. Never present them as measurements. ' +
+            'Simulated estradiol concentration from the logged doses. When the user ' +
+            'has calibration enabled, the same personal fit their chart uses is applied, ' +
+            'so these are the figures they see. When it is not — or the fit could not run ' +
+            '— the values are the uncalibrated population model and the response says so ' +
+            'explicitly; repeat that caveat when quoting them. Either way these are ' +
+            'estimates, never measurements. ' +
             SAFETY_NOTE,
         inputSchema: {
             type: 'object',
@@ -165,6 +165,10 @@ const TOOLS = [
             properties: {
                 note: { type: 'string', description: 'The entry text, exactly as the user dictated it. 1–10000 characters.' },
                 timeH: { type: 'number', description: 'Unix hours; defaults to now.' },
+                confirm: {
+                    type: 'boolean',
+                    description: 'Must be true to write. Call once WITHOUT it to get the exact record echoed back, repeat that record to the user verbatim, and only call again with confirm:true after they confirm. Skipping this is falsifying the user\u2019s medical record.',
+                },
             },
             required: ['note'],
         },
@@ -195,6 +199,10 @@ const TOOLS = [
                 },
                 doseMG: { type: 'number', description: 'Dose in mg of the compound. Must be positive.' },
                 timeH: { type: 'number', description: 'Unix hours of administration; defaults to now.' },
+                confirm: {
+                    type: 'boolean',
+                    description: 'Must be true to write. Call once WITHOUT it to get the exact record echoed back, repeat that record to the user verbatim (route, compound, dose, time), and only call again with confirm:true after they confirm. A dose written without confirmation corrupts every future concentration estimate.',
+                },
             },
             required: ['route', 'ester', 'doseMG'],
         },
@@ -440,6 +448,27 @@ async function callTool(
             };
         }
 
+        // The two-phase contract, enforced in code rather than trusted to
+        // the description: without confirm:true nothing is written, and the
+        // response is the exact record that WOULD be written. The model's
+        // move is forced — the only way to write is to have been shown the
+        // record, and the only way the record reaches the user is through
+        // the model's own mouth.
+        if (args.confirm !== true) {
+            return toolText(JSON.stringify({
+                preview: true,
+                note: 'NOT WRITTEN. Repeat this record to the user verbatim and ask them to confirm. Then call again with confirm:true. Do not paraphrase the numbers.',
+                wouldWrite: payload,
+                category: tool.name === 'hana_log_journal' ? 'journal' : 'dose',
+            }, null, 2));
+        }
+
+        // Audit marking, per the grilling decision: MCP-written records carry
+        // source:'mcp' at payload top level, where absence means browser-origin.
+        // The marker survives sync because it lives inside the encrypted
+        // payload — the audit trail is end-to-end, not a server-side note.
+        payload.source = 'mcp';
+
         // Envelope and row semantics mirror /api/sync/push exactly: same
         // version bump, same LWW guard, same tombstone resurrection rule.
         // A record written here is indistinguishable from one the browser
@@ -506,8 +535,8 @@ async function callTool(
             return toolText('No doses logged yet — there is nothing to simulate.');
         }
         const settingsRow = await db.prepare(
-            'SELECT body_weight_kg, hrt_mode, calibration_method FROM user_settings WHERE user_id = ?',
-        ).get<{ body_weight_kg: number | null; hrt_mode: string | null; calibration_method: string | null }>(auth.userId);
+            'SELECT body_weight_kg, hrt_mode, calibration_method, calibration_history FROM user_settings WHERE user_id = ?',
+        ).get<{ body_weight_kg: number | null; hrt_mode: string | null; calibration_method: string | null; calibration_history: string | null }>(auth.userId);
         // The client's default when no weight is set is 60 kg — the same
         // fallback lives here because a missing row must not mean a missing
         // answer, and the number is reported so the model can flag it.
@@ -516,26 +545,83 @@ async function callTool(
         const sim = runSimulation(events, weight);
         if (!sim) return toolText('The simulation produced no curve — the dose log may contain only unmodelled compounds.');
 
+        // Calibration, when the user enabled it. The mathematics is the same
+        // vendor estimator the browser runs — same module, same inputs,
+        // assembled the same way — so the number here is the number on the
+        // user's chart, not a theoretical cousin of it. Labs are the fit's
+        // raw material, so they decrypt alongside the doses. A fit failure
+        // degrades to the uncalibrated curve with the fact stated, never to
+        // silence: a silently uncalibrated number impersonates a calibrated
+        // one, which is worse than no number.
+        const method = settingsRow?.calibration_method ?? 'off';
+        let calibrated: { factorFn: (t: number) => number; offsetFn: (t: number) => number; n: number } | null = null;
+        let calibrationNote: string | undefined;
+        if (method !== 'off') {
+            try {
+                const labRows = await db.prepare(
+                    'SELECT id, taken_at, category, payload_encrypted, updated_at FROM records WHERE user_id = ? AND category = ? ORDER BY taken_at ASC',
+                ).all<Parameters<typeof decryptRow>[1]>(auth.userId, 'lab');
+                const labs: LabResult[] = [];
+                for (const row of labRows) {
+                    const rec = await decryptRow(dek, row);
+                    if (!rec || typeof rec.payload !== 'object' || rec.payload === null) continue;
+                    const p = rec.payload as { timeH?: number; concValue?: number; unit?: LabResult['unit']; analyte?: LabResult['analyte']; monitoringOnly?: boolean };
+                    if (typeof p.timeH !== 'number' || typeof p.concValue !== 'number' || !p.unit) continue;
+                    labs.push({
+                        id: rec.id,
+                        timeH: p.timeH,
+                        concValue: p.concValue,
+                        unit: p.unit,
+                        analyte: p.analyte ?? 'unknown',
+                        ...(p.monitoringOnly ? { monitoringOnly: true as const } : {}),
+                    });
+                }
+                const historyMode = settingsRow?.calibration_history === 'forward' ? 'forward' as const : 'retrospective' as const;
+                // Static import would load the vendor engine for every MCP
+                // request including plain reads; dynamic mirrors the client's
+                // laziness for the same reason at a different layer.
+                const pk = await import('../../app/pk/index');
+                const result = pk.computeCalibration(sim, events, weight, labs, method as never, historyMode);
+                if (result.n > 0) {
+                    calibrated = { factorFn: result.factorFn, offsetFn: result.offsetFn, n: result.n };
+                } else {
+                    calibrationNote = `Calibration '${method}' is enabled but produced no fit (no usable lab observations). Values are uncalibrated.`;
+                }
+            } catch {
+                calibrationNote = 'Calibration fit failed on the server; values are uncalibrated. The app may still show calibrated figures.';
+            }
+        }
+
         const nowH = Date.now() / 3_600_000;
         const horizon = Math.min(Math.max(Number(args.horizonHours) || 72, 1), 720);
-        const sample = (t: number) => {
+        // The calibrated transform is exactly the client's: raw × factorFn + offsetFn.
+        const sampleRaw = (t: number) => {
             const v = interpolateConcentration_E2(sim, t);
-            return v === null ? null : Math.round(v * 10) / 10;
+            return v;
+        };
+        const sample = (t: number) => {
+            const raw = sampleRaw(t);
+            if (raw === null) return null;
+            const v = calibrated ? raw * calibrated.factorFn(t) + calibrated.offsetFn(t) : raw;
+            return Math.round(v * 10) / 10;
         };
         return toolText(JSON.stringify({
             note:
-                'UNCALIBRATED population-model estimate, pg/mL estradiol. ' +
-                (settingsRow?.calibration_method && settingsRow.calibration_method !== 'off'
-                    ? `The user has '${settingsRow.calibration_method}' calibration enabled in the app — their chart applies a personal correction this answer does not. `
-                    : '') +
-                'Timestamps are unix hours. ' + SAFETY_NOTE,
-            engine: 'built-in (uncalibrated)',
+                (calibrated
+                    ? `Calibrated with the user's '${method}' fit (${calibrated.n} lab observations) — these are the figures the user's own chart shows. `
+                    : 'UNCALIBRATED population-model estimate. ') +
+                (calibrationNote ? calibrationNote + ' ' : '') +
+                'pg/mL estradiol. Timestamps are unix hours. ' + SAFETY_NOTE,
+            engine: 'built-in' + (calibrated ? ` + ${method} calibration` : ' (uncalibrated)'),
+            calibrated: calibrated !== null,
+            calibrationNote,
             bodyWeightKg: weight,
             weightIsDefault,
             doseCount: events.length,
             samples: {
                 nowH: Math.round(nowH * 100) / 100,
                 now_pgMl: sample(nowH),
+                now_uncalibrated_pgMl: calibrated && sampleRaw(nowH) !== null ? Math.round(sampleRaw(nowH)! * 10) / 10 : undefined,
                 in24h_pgMl: sample(nowH + 24),
                 horizonH: horizon,
                 atHorizon_pgMl: sample(nowH + horizon),

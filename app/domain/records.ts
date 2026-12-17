@@ -65,6 +65,13 @@ export interface DosePayload {
     /** Body weight at time of administration, kg. */
     weightKG: number;
     extras: Partial<DoseEventExtras>;
+    /**
+     * Provenance marker, absent on browser-written records. Currently the
+     * only value is 'mcp': the record was written through the API-key write
+     * path after the two-phase confirm contract. Absence means browser —
+     * the default is the truth precisely because nothing stamps it.
+     */
+    source?: string;
 }
 
 export type DoseRecord = HanaRecord<'dose', DosePayload>;
@@ -102,6 +109,8 @@ export interface JournalPayload {
     timeH: number;
     /** The entry itself. An entry with no words is not stored at all. */
     note: string;
+    /** Provenance marker — see DosePayload.source. */
+    source?: string;
 }
 
 export type JournalRecord = HanaRecord<'journal', JournalPayload>;

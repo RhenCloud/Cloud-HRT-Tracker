@@ -18,7 +18,7 @@ import type {
     HanaRecord, SettingsPayload,
 } from '../domain/records';
 import { makeRecord, nowH, type DosePayload, type JournalPayload, type LabPayload, type PlanPayload, type TemplatePayload } from '../domain/records';
-import { recordStore } from '../utils/db';
+import { recordStore, syncBookkeeping } from '../utils/db';
 
 export const DEFAULT_SETTINGS: SettingsPayload = {
     bodyWeightKG: 60,
@@ -111,6 +111,11 @@ export function useRecords() {
         const rec = makeRecord('scalar', nowH(), next, 'scalar:settings');
         rec.updatedAt = Date.now();
         await recordStore.put(rec as HanaRecord);
+        // Stamping the local edit is what lets pullSettings distinguish
+        // "server is ahead of us" from "we are ahead of the server". Without
+        // it every fresh device would adopt the server's older state over the
+        // user's newer local choice.
+        await syncBookkeeping.setMeta('settingsLocalEditAt', Date.now());
         // The encrypted pipe stays the sync authority; the plaintext settings
         // columns are a denormalized copy the server's own features (sharing,
         // Phase 4) can read without the key. Fire-and-forget — a missed copy
@@ -123,11 +128,30 @@ export function useRecords() {
         }
     }
 
+    /**
+     * Adopt server-side settings during a sync pull. Distinct from
+     * saveSettings in exactly one way: it does NOT stamp settingsLocalEditAt,
+     * because applying the server's echo must not look like a local choice —
+     * if it did, every device would win its own echo and settings would
+     * freeze at whichever device wrote first.
+     */
+    async function applyRemoteSettings(patch: Partial<SettingsPayload>): Promise<void> {
+        const next = { ...settings.value, ...patch };
+        if (patch.bodyWeightKG !== undefined && patch.bodyWeightUpdatedAtH !== undefined) {
+            next.bodyWeightUpdatedAtH = patch.bodyWeightUpdatedAtH;
+        }
+        settings.value = next;
+        const rec = makeRecord('scalar', nowH(), next, 'scalar:settings');
+        rec.updatedAt = Date.now();
+        await recordStore.put(rec as HanaRecord);
+    }
+
     return {
         doses: readonly(doses),
         labs: readonly(labs),
         journals: readonly(journals),
         plans: readonly(plans),
+        applyRemoteSettings,
         templates: readonly(templates),
         settings: readonly(settings),
         loaded: readonly(loaded),

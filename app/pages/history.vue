@@ -136,7 +136,21 @@ async function doDelete(id: string): Promise<void> {
                 >
                     <UIcon :name="iconFor(row.kind)" class="size-4 shrink-0 text-hana-soft" />
                     <div class="min-w-0 flex-1">
-                        <p class="truncate text-sm">{{ describe(row) }}</p>
+                        <p class="truncate text-sm">
+                            {{ describe(row) }}
+                            <!-- Provenance badge: records written through the
+                                 apikey path are marked in their payload, and
+                                 the mark survives sync because it is inside
+                                 the ciphertext. Small and neutral — audit
+                                 information, not alarm. -->
+                            <UBadge
+                                v-if="(row.record.payload as { source?: string }).source === 'mcp'"
+                                size="sm"
+                                variant="subtle"
+                                color="neutral"
+                                class="ml-1.5 align-middle"
+                            >MCP</UBadge>
+                        </p>
                         <p class="hana-num text-xs text-hana-soft">{{ timeOf(row.record) }}</p>
                         <img
                             v-if="photoOf(row)"

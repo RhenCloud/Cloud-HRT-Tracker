@@ -273,6 +273,7 @@ export function useSync() {
         inFlight = (async () => {
             try {
                 await push();
+                await pullSettings();
                 const pulled = await pull();
                 if (pulled > 0) {
                     // Rows landed in the store beneath the reactive layer —
@@ -292,6 +293,64 @@ export function useSync() {
         return inFlight;
     }
 
+    /**
+     * Pull account-level settings. The encrypted scalar record would in
+     * theory carry them, but it loses every conflict against the *locally
+     * written defaults*: the first saveSettings on a fresh device stamps
+     * updatedAt=now, after which the server's real settings never win LWW
+     * again. The plaintext columns exist precisely for server features to
+     * read without the key — and for the client to reconcile without it
+     * depending on record-ordering accidents. Server hours → ms here.
+     */
+    async function pullSettings(): Promise<void> {
+        if (!user.value) return;
+        let remote: {
+            bodyWeightKg: number | null;
+            bodyWeightUpdatedAt: number | null;
+            hrtMode: string;
+            calibrationMethod: string;
+            calibrationHistory: string;
+            updatedAt: number | null;
+        };
+        try {
+            remote = await $fetch('/api/settings');
+        } catch {
+            return; // settings pull is best-effort inside sync — record pull is the heartbeat
+        }
+        if (typeof remote.updatedAt !== 'number') return;
+        const remoteMs = remote.updatedAt * 3600000;
+        const localMs = (await syncBookkeeping.getMeta<number>('settingsLocalEditAt')) ?? 0;
+        // Nothing to adopt when the server copy is not newer than the last
+        // local edit: pulling it would resurrect state the user moved past.
+        if (remoteMs <= localMs) return;
+        const { useRecords } = await import('./useRecords');
+        const current = useRecords().settings.value;
+        const patch: Partial<SettingsPayload> = {};
+        if (typeof remote.bodyWeightKg === 'number' && remote.bodyWeightKg !== current.bodyWeightKG) {
+            patch.bodyWeightKG = remote.bodyWeightKg;
+            patch.bodyWeightUpdatedAtH = remote.bodyWeightUpdatedAt ?? current.bodyWeightUpdatedAtH;
+        }
+        if ((remote.hrtMode === 'transfem' || remote.hrtMode === 'transmasc') && remote.hrtMode !== current.hrtMode) {
+            patch.hrtMode = remote.hrtMode;
+        }
+        if (['off', 'mipd', 'ekf', 'ou_kalman'].includes(remote.calibrationMethod) && remote.calibrationMethod !== current.calibrationMethod) {
+            patch.calibrationMethod = remote.calibrationMethod as SettingsPayload['calibrationMethod'];
+        }
+        if ((remote.calibrationHistory === 'forward' || remote.calibrationHistory === 'retrospective') && remote.calibrationHistory !== current.calibrationHistory) {
+            patch.calibrationHistory = remote.calibrationHistory;
+        }
+        if (Object.keys(patch).length === 0) {
+            await syncBookkeeping.setMeta('settingsLocalEditAt', remoteMs);
+            return;
+        }
+        // Applying remote settings must NOT itself count as a local edit —
+        // that would make every device win its own echo and freeze the state
+        // at whichever device wrote first. The stamp lands only on saves
+        // that originate in this browser's UI.
+        await useRecords().applyRemoteSettings(patch);
+        await syncBookkeeping.setMeta('settingsLocalEditAt', remoteMs);
+    }
+
     /** Push account-level settings to the plaintext-columns endpoint. */
     async function pushSettings(s: SettingsPayload): Promise<void> {
         if (!user.value) return;
@@ -308,7 +367,7 @@ export function useSync() {
     }
 
     return {
-        user: readonly(user),
+    user: readonly(user),
         status: readonly(status),
         lastError: readonly(lastError),
         lastSyncedAt: readonly(lastSyncedAt),
