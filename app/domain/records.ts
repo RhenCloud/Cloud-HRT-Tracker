@@ -73,7 +73,7 @@ export type DoseRecord = HanaRecord<'dose', DosePayload>;
 
 /** What a lab measures. Pre-2.3.0 legacy labs inferred this from the unit —
     here it is explicit from the start: an unstated analyte must not calibrate. */
-export type LabAnalyte = 'e2' | 'testosterone' | 'unknown';
+export type LabAnalyte = 'E2' | 'T' | 'unknown';
 
 export interface LabPayload {
     timeH: number;
@@ -118,7 +118,7 @@ export interface PlanPayload {
         intervalHours; 'days' = one dose every everyDays. */
     mode: 'times' | 'hours' | 'days';
     /** 'times' mode only: doses after the first. */
-    doseTimes?: PlanTime[];
+    doseTimes?: readonly PlanTime[];
     intervalHours?: number;
     everyDays?: number;
     /** Stable local-calendar anchor for an every-N-days cadence (YYYY-MM-DD). */
@@ -131,7 +131,7 @@ export interface PlanPayload {
     /** Due instants (epoch ms) the user forgave: this occurrence is not a missed
         dose and no reminder fires for it again. Deliberately not a logged dose —
         the record history stays truthful. */
-    ignoredDue?: number[];
+    ignoredDue?: readonly number[];
 }
 
 export type PlanRecord = HanaRecord<'plan', PlanPayload>;
@@ -155,8 +155,8 @@ export interface SettingsPayload {
     /** When the weight was last edited, hours — calibration replays depend on it. */
     bodyWeightUpdatedAtH: number;
     hrtMode: 'transfem' | 'transmasc';
-    calibrationMethod: 'off' | 'mipd' | 'hybrid-mipd' | 'ekf' | 'ou';
-    calibrationHistory: 'live' | 'all';
+    calibrationMethod: 'off' | 'mipd' | 'ekf' | 'ou_kalman';
+    calibrationHistory: 'forward' | 'retrospective';
     timezone: string;
 }
 

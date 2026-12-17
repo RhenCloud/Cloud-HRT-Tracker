@@ -25,7 +25,7 @@ export const DEFAULT_SETTINGS: SettingsPayload = {
     bodyWeightUpdatedAtH: 0,
     hrtMode: 'transfem',
     calibrationMethod: 'off',
-    calibrationHistory: 'live',
+    calibrationHistory: 'retrospective',
     timezone: typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : 'UTC',
 };
 

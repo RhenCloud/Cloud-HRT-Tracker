@@ -13,7 +13,7 @@ const { addLab } = useRecords();
 
 const value = ref<number | null>(null);
 const unit = ref<'pg/ml' | 'pmol/l' | 'ng/dl'>('pg/ml');
-const analyte = ref<'e2' | 'testosterone' | 'unknown'>('e2');
+const analyte = ref<'E2' | 'T' | 'unknown'>('E2');
 const monitoringOnly = ref(false);
 const when = ref<string>('');
 const saving = ref(false);
@@ -25,8 +25,8 @@ watch(unit, (u) => {
     // app's world, ng/dl measures testosterone — so the select follows the unit
     // as a default. The user can still override; what they may not do is leave
     // it unstated.
-    if (u === 'ng/dl') analyte.value = 'testosterone';
-    else if (analyte.value === 'testosterone') analyte.value = 'e2';
+    if (u === 'ng/dl') analyte.value = 'T';
+    else if (analyte.value === 'T') analyte.value = 'E2';
 });
 
 async function save(): Promise<void> {
@@ -75,8 +75,8 @@ async function save(): Promise<void> {
                     <USelect
                         v-model="analyte"
                         :items="[
-                            { value: 'e2', label: t('lab.analytes.e2') },
-                            { value: 'testosterone', label: t('lab.analytes.testosterone') },
+                            { value: 'E2', label: t('lab.analytes.e2') },
+                            { value: 'T', label: t('lab.analytes.testosterone') },
                             { value: 'unknown', label: t('lab.analytes.unknown') },
                         ]"
                         class="w-full"

@@ -110,7 +110,10 @@
             "ou": "OU 过程"
         },
         "labs": "化验点",
-        "noData": "没有足够的记录来绘制曲线"
+        "noData": "没有足够的记录来绘制曲线",
+        "calibrated": "校准已应用——曲线按你的化验值调整",
+        "uncalibrated": "还没有可用于校准的化验——显示的是人群模型曲线",
+        "empty": "还没有可绘制的数据"
     },
     "plans": {
         "title": "用药方案",
@@ -136,7 +139,13 @@
             "due": "待服用",
             "overdue": "已逾期",
             "upcoming": "未到时间"
-        }
+        },
+        "edit": "编辑方案",
+        "moreTimes": "当天更多时间",
+        "moreTimesHint": "如 13:00, 21:30",
+        "anchorDate": "锚定日期",
+        "disabled": "已停用",
+        "anyRoute": "不限途径"
     },
     "settings": {
         "title": "设置",
@@ -171,5 +180,12 @@
         "back": "返回",
         "loading": "加载中……",
         "deleteConfirm": "确定删除？此操作不可撤销。"
+    },
+    "templates": {
+        "title": "快捷模板",
+        "add": "存为模板",
+        "empty": "还没有模板——记录一次用药后可以存",
+        "fromLast": "复制最近一次用药作为模板",
+        "namePlaceholder": "模板名，如「周一那针」"
     }
 }
