@@ -10,7 +10,7 @@
  * read. Tombstones carry no payload at all, only the id: a deletion is
  * final, and the shape of the response says so.
  */
-import { getQuery } from 'h3';
+import { defineEventHandler, getQuery } from 'h3';
 
 import { useDb } from '../../utils/db';
 import { requireUser } from '../../utils/session';

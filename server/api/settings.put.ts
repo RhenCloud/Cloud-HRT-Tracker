@@ -6,7 +6,7 @@
  * settings sync from before it. Fields absent from the body keep their
  * current values — partial updates are the norm, not the exception.
  */
-import { createError, readBody } from 'h3';
+import { defineEventHandler, createError, readBody } from 'h3';
 
 import { useDb } from '../utils/db';
 import { requireUser, nowHours } from '../utils/session';

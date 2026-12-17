@@ -4,6 +4,8 @@
  * included so a returning session can re-unlock without another login round
  * trip (the user re-types the password, but no second endpoint is needed).
  */
+import { defineEventHandler } from 'h3';
+
 import { requireUser } from '../../utils/session';
 
 export default defineEventHandler(async (event) => {

@@ -21,7 +21,7 @@
  * stamps that version onto the touched rows — pull is then a single indexed
  * comparison, not a scan of timestamps.
  */
-import { createError, readBody } from 'h3';
+import { defineEventHandler, createError, readBody } from 'h3';
 
 import { useDb } from '../../utils/db';
 import { requireUser, nowHours } from '../../utils/session';
@@ -38,7 +38,10 @@ interface PushChange {
 /** Payloads are ciphertext; the bound is on size, not content. 1 MiB of base64 is far beyond any plausible record. */
 const MAX_PAYLOAD_CHARS = 1_400_000;
 const MAX_CHANGES = 500;
-const VALID_CATEGORIES = new Set(['dose', 'lab', 'journal', 'meta', 'scalar']);
+// The client owns the category vocabulary — the server treats it as an opaque
+// discriminator bounded in length, because new record kinds are a client
+// release, not a schema migration.
+const VALID_CATEGORIES = new Set(['dose', 'lab', 'journal', 'meta', 'scalar', 'plan', 'template']);
 
 export default defineEventHandler(async (event) => {
     const user = await requireUser(event);

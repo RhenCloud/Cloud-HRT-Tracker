@@ -23,6 +23,7 @@ const tabs = computed(() => [
     { to: '/curves', label: t('nav.curves'), icon: 'i-lucide-line-chart' },
     { to: '/plans', label: t('nav.plans'), icon: 'i-lucide-calendar-check' },
     { to: '/settings', label: t('nav.settings'), icon: 'i-lucide-settings' },
+    { to: '/account', label: t('nav.account'), icon: 'i-lucide-user-round' },
 ]);
 
 const isActive = (to: string) =>

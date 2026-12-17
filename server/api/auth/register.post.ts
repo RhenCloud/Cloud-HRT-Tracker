@@ -12,10 +12,10 @@
  * it — account creation is the one endpoint a botnet finds worth scripting,
  * and the cost of the gate on a real user is one invisible widget.
  */
-import { createError, readBody } from 'h3';
+import { defineEventHandler, createError, readBody } from 'h3';
 
 import { useDb } from '../../utils/db';
-import { hashPassword, mintId } from '../../utils/authCrypto';
+import { hashPassword } from '../../utils/authCrypto';
 import { createSession, nowHours } from '../../utils/session';
 import { hitRateLimit, clientKey } from '../../utils/rateLimit';
 import { verifyTurnstile } from '../../utils/turnstile';
@@ -26,6 +26,14 @@ interface RegisterBody {
     displayName?: string;
     /** The account DEK wrapped under the password-derived KEK — a CloudBundle JSON string. */
     wrappedDek?: string;
+    /**
+     * Client-minted, and that is not negotiable: the KEK is derived from
+     * `hrt-cloud-v1:<userId>` before the account exists, so the id must be
+     * known on the device first. Text ids were the schema's design exactly
+     * so that who mints one is not a database concern. The server validates
+     * the shape and the uniqueness — the same as any other user input.
+     */
+    userId?: string;
     turnstileToken?: string;
 }
 
@@ -46,6 +54,9 @@ export default defineEventHandler(async (event) => {
     if (!body.wrappedDek) {
         throw createError({ statusCode: 400, statusMessage: 'missing wrapped key — the client must encrypt before upload' });
     }
+    if (!body.userId || !/^[0-9a-fA-F-]{36}$/.test(body.userId)) {
+        throw createError({ statusCode: 400, statusMessage: 'missing or malformed userId' });
+    }
     await verifyTurnstile(event, body.turnstileToken, 'register');
 
     const db = await useDb(event);
@@ -58,7 +69,14 @@ export default defineEventHandler(async (event) => {
     }
 
     const now = nowHours();
-    const userId = await mintId();
+    const userId = body.userId;
+    const idTaken = await db.prepare('SELECT id FROM users WHERE id = ?').get(userId);
+    if (idTaken) {
+        // Astronomically unlikely for an honest client, which is exactly why
+        // it is treated as a conflict rather than silently re-minted: a
+        // collision that is not random is an attack on someone else's id.
+        throw createError({ statusCode: 409, statusMessage: 'id collision — retry registration' });
+    }
     await db
         .prepare(
             'INSERT INTO users (id, username, display_name, password_hash, password_set_at, wrapped_dek, sync_version, created_at, updated_at) '

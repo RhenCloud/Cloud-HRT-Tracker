@@ -1,200 +1,224 @@
 {
-    "app": {
-        "name": "Hana Tracker",
-        "tagline": "Hormone logging and concentration curves"
+  "app": {
+    "name": "Hana Tracker",
+    "tagline": "Hormone logging and concentration curves"
+  },
+  "nav": {
+    "home": "Home",
+    "history": "History",
+    "curves": "Curves",
+    "plans": "Plans",
+    "settings": "Settings",
+    "account": "Account"
+  },
+  "dose": {
+    "add": "Log a dose",
+    "route": "Route",
+    "routes": {
+      "injection": "Injection",
+      "patchApply": "Apply patch",
+      "patchRemove": "Remove patch",
+      "gel": "Gel",
+      "oral": "Oral",
+      "sublingual": "Sublingual"
     },
-    "nav": {
-        "home": "Home",
-        "history": "History",
-        "curves": "Curves",
-        "plans": "Plans",
-        "settings": "Settings"
+    "ester": "Compound",
+    "esters": {
+      "E2": "Estradiol",
+      "EB": "Estradiol benzoate",
+      "EV": "Estradiol valerate",
+      "EC": "Estradiol cypionate",
+      "EN": "Estradiol enanthate",
+      "EU": "Estradiol undecylate",
+      "CPA": "Cyproterone acetate",
+      "BICAL": "Bicalutamide"
     },
-    "dose": {
-        "add": "Log a dose",
-        "route": "Route",
-        "routes": {
-            "injection": "Injection",
-            "patchApply": "Apply patch",
-            "patchRemove": "Remove patch",
-            "gel": "Gel",
-            "oral": "Oral",
-            "sublingual": "Sublingual"
-        },
-        "ester": "Compound",
-        "esters": {
-            "E2": "Estradiol",
-            "EB": "Estradiol benzoate",
-            "EV": "Estradiol valerate",
-            "EC": "Estradiol cypionate",
-            "EN": "Estradiol enanthate",
-            "EU": "Estradiol undecylate",
-            "CPA": "Cyproterone acetate",
-            "BICAL": "Bicalutamide"
-        },
-        "amount": "Dose",
-        "amountHint": "Milligrams of the compound, not estradiol-equivalent",
-        "time": "Time",
-        "now": "Now",
-        "save": "Save",
-        "saved": "Logged",
-        "weightAt": "Weight at the time",
-        "gel": {
-            "area": "Area (cm²)",
-            "washAfter": "Wash after (hours)",
-            "noWash": "No wash",
-            "product": "Gel product",
-            "coapplied": "Co-applied product",
-            "coappliedNone": "None",
-            "coappliedSunscreen": "Sunscreen",
-            "coappliedMoisturizer": "Moisturizer"
-        },
-        "patch": {
-            "releaseRate": "Release rate (µg/day)",
-            "wearHours": "Wear duration (hours)"
-        },
-        "injection": {
-            "concentration": "Concentration (mg/mL)",
-            "vehicle": "Formulation",
-            "vehicleOil": "Oil",
-            "vehicleAqueous": "Aqueous microcrystalline"
-        },
-        "sublingual": {
-            "theta": "Absorption fraction θ",
-            "tier": "Administration style"
-        }
+    "amount": "Dose",
+    "amountHint": "Milligrams of the compound, not estradiol-equivalent",
+    "time": "Time",
+    "now": "Now",
+    "save": "Save",
+    "saved": "Logged",
+    "weightAt": "Weight at the time",
+    "gel": {
+      "area": "Area (cm²)",
+      "washAfter": "Wash after (hours)",
+      "noWash": "No wash",
+      "product": "Gel product",
+      "coapplied": "Co-applied product",
+      "coappliedNone": "None",
+      "coappliedSunscreen": "Sunscreen",
+      "coappliedMoisturizer": "Moisturizer"
     },
-    "lab": {
-        "add": "Log a lab result",
-        "value": "Value",
-        "unit": "Unit",
-        "analyte": "Analyte",
-        "analytes": {
-            "e2": "Estradiol",
-            "testosterone": "Testosterone",
-            "unknown": "Other / unknown"
-        },
-        "monitoringOnly": "Monitoring only (never calibrates)"
+    "patch": {
+      "releaseRate": "Release rate (µg/day)",
+      "wearHours": "Wear duration (hours)"
     },
-    "journal": {
-        "add": "Write a journal entry",
-        "placeholder": "How are you feeling today…",
-        "empty": "No journal entries yet"
+    "injection": {
+      "concentration": "Concentration (mg/mL)",
+      "vehicle": "Formulation",
+      "vehicleOil": "Oil",
+      "vehicleAqueous": "Aqueous microcrystalline"
     },
-    "home": {
-        "currentLevel": "Current level",
-        "quickDose": "Quick log",
-        "overdue": "Overdue",
-        "dueSoon": "Due soon",
-        "noPlan": "No medication plan yet",
-        "noRecords": "Nothing recorded yet — start with the first dose",
-        "nextDose": "Next dose"
-    },
-    "history": {
-        "title": "History",
-        "empty": "Nothing recorded yet",
-        "today": "Today",
-        "yesterday": "Yesterday"
-    },
-    "curves": {
-        "title": "Concentration curves",
-        "line": "Line",
-        "candles": "Candles",
-        "current": "Now",
-        "estimator": "Calibration",
-        "estimators": {
-            "off": "Off",
-            "mipd": "MIPD",
-            "hybrid-mipd": "Hybrid MIPD",
-            "ekf": "EKF",
-            "ou": "OU process"
-        },
-        "labs": "Lab points",
-        "noData": "Not enough records to draw a curve",
-        "calibrated": "Calibration applied — the curve is adjusted to your lab values",
-        "uncalibrated": "No labs to calibrate against yet — showing the population model",
-        "empty": "Nothing to draw yet"
-    },
-    "plans": {
-        "title": "Medication plans",
-        "add": "New plan",
-        "empty": "No plans yet — create one and the home page will remind you",
-        "alias": "Name",
-        "aliasHint": "e.g. “Progynova”, “the morning shot”",
-        "dose": "Dose",
-        "cadence": "Cadence",
-        "cadences": {
-            "times": "Times per day",
-            "hours": "Every N hours",
-            "days": "Every N days"
-        },
-        "firstDose": "First dose time",
-        "intervalHours": "Interval (hours)",
-        "everyDays": "Interval (days)",
-        "doseTime": "Dose {n} time",
-        "enabled": "Enabled",
-        "ignoreOnce": "Skip once",
-        "status": {
-            "done": "Done",
-            "due": "Due",
-            "overdue": "Overdue",
-            "upcoming": "Upcoming"
-        },
-        "edit": "Edit plan",
-        "moreTimes": "More times that day",
-        "moreTimesHint": "e.g. 13:00, 21:30",
-        "anchorDate": "Anchor date",
-        "disabled": "Disabled",
-        "anyRoute": "Any route"
-    },
-    "settings": {
-        "title": "Settings",
-        "language": "Language",
-        "theme": "Theme",
-        "themes": {
-            "dark": "Dark",
-            "light": "Light",
-            "system": "System"
-        },
-        "weight": "Body weight (kg)",
-        "weightHint": "Concentration simulation scales by weight",
-        "hrtMode": "HRT mode",
-        "modes": {
-            "transfem": "Feminizing",
-            "transmasc": "Masculinizing"
-        },
-        "calibration": "Calibration",
-        "calibrationHistory": "Calibration scope",
-        "calibrationHistories": {
-            "live": "Current regimen only",
-            "all": "Full history"
-        },
-        "timezone": "Time zone",
-        "appearance": "Appearance",
-        "body": "Body",
-        "privacy": "Privacy",
-        "privacyText": "Your records live only in this device's browser. This version has no account system; cloud sync will encrypt before transit, but the server operator can technically decrypt — this is not end-to-end encryption. See the README for details."
-    },
-    "common": {
-        "save": "Save",
-        "cancel": "Cancel",
-        "delete": "Delete",
-        "edit": "Edit",
-        "confirm": "Confirm",
-        "back": "Back",
-        "loading": "Loading…",
-        "deleteConfirm": "Delete this? It cannot be undone."
-    },
-    "templates": {
-        "title": "Quick templates",
-        "add": "Save as template",
-        "empty": "No templates yet — save one after logging a dose",
-        "fromLast": "Copy the most recent dose as the template",
-        "namePlaceholder": "Template name, e.g. “the Monday shot”"
-    },
-    "reminders": {
-        "title": "Dose reminder",
-        "dueBody": "{name} is due",
-        "overdueBody": "{name} is overdue — don't forget it"
+    "sublingual": {
+      "theta": "Absorption fraction θ",
+      "tier": "Administration style"
     }
+  },
+  "lab": {
+    "add": "Log a lab result",
+    "value": "Value",
+    "unit": "Unit",
+    "analyte": "Analyte",
+    "analytes": {
+      "e2": "Estradiol",
+      "testosterone": "Testosterone",
+      "unknown": "Other / unknown"
+    },
+    "monitoringOnly": "Monitoring only (never calibrates)"
+  },
+  "journal": {
+    "add": "Write a journal entry",
+    "placeholder": "How are you feeling today…",
+    "empty": "No journal entries yet"
+  },
+  "home": {
+    "currentLevel": "Current level",
+    "quickDose": "Quick log",
+    "overdue": "Overdue",
+    "dueSoon": "Due soon",
+    "noPlan": "No medication plan yet",
+    "noRecords": "Nothing recorded yet — start with the first dose",
+    "nextDose": "Next dose"
+  },
+  "history": {
+    "title": "History",
+    "empty": "Nothing recorded yet",
+    "today": "Today",
+    "yesterday": "Yesterday"
+  },
+  "curves": {
+    "title": "Concentration curves",
+    "line": "Line",
+    "candles": "Candles",
+    "current": "Now",
+    "estimator": "Calibration",
+    "estimators": {
+      "off": "Off",
+      "mipd": "MIPD",
+      "hybrid-mipd": "Hybrid MIPD",
+      "ekf": "EKF",
+      "ou": "OU process"
+    },
+    "labs": "Lab points",
+    "noData": "Not enough records to draw a curve",
+    "calibrated": "Calibration applied — the curve is adjusted to your lab values",
+    "uncalibrated": "No labs to calibrate against yet — showing the population model",
+    "empty": "Nothing to draw yet"
+  },
+  "plans": {
+    "title": "Medication plans",
+    "add": "New plan",
+    "empty": "No plans yet — create one and the home page will remind you",
+    "alias": "Name",
+    "aliasHint": "e.g. “Progynova”, “the morning shot”",
+    "dose": "Dose",
+    "cadence": "Cadence",
+    "cadences": {
+      "times": "Times per day",
+      "hours": "Every N hours",
+      "days": "Every N days"
+    },
+    "firstDose": "First dose time",
+    "intervalHours": "Interval (hours)",
+    "everyDays": "Interval (days)",
+    "doseTime": "Dose {n} time",
+    "enabled": "Enabled",
+    "ignoreOnce": "Skip once",
+    "status": {
+      "done": "Done",
+      "due": "Due",
+      "overdue": "Overdue",
+      "upcoming": "Upcoming"
+    },
+    "edit": "Edit plan",
+    "moreTimes": "More times that day",
+    "moreTimesHint": "e.g. 13:00, 21:30",
+    "anchorDate": "Anchor date",
+    "disabled": "Disabled",
+    "anyRoute": "Any route"
+  },
+  "settings": {
+    "title": "Settings",
+    "language": "Language",
+    "theme": "Theme",
+    "themes": {
+      "dark": "Dark",
+      "light": "Light",
+      "system": "System"
+    },
+    "weight": "Body weight (kg)",
+    "weightHint": "Concentration simulation scales by weight",
+    "hrtMode": "HRT mode",
+    "modes": {
+      "transfem": "Feminizing",
+      "transmasc": "Masculinizing"
+    },
+    "calibration": "Calibration",
+    "calibrationHistory": "Calibration scope",
+    "calibrationHistories": {
+      "live": "Current regimen only",
+      "all": "Full history"
+    },
+    "timezone": "Time zone",
+    "appearance": "Appearance",
+    "body": "Body",
+    "privacy": "Privacy",
+    "privacyText": "Your records live only in this device's browser. This version has no account system; cloud sync will encrypt before transit, but the server operator can technically decrypt — this is not end-to-end encryption. See the README for details."
+  },
+  "common": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "edit": "Edit",
+    "confirm": "Confirm",
+    "back": "Back",
+    "loading": "Loading…",
+    "deleteConfirm": "Delete this? It cannot be undone."
+  },
+  "templates": {
+    "title": "Quick templates",
+    "add": "Save as template",
+    "empty": "No templates yet — save one after logging a dose",
+    "fromLast": "Copy the most recent dose as the template",
+    "namePlaceholder": "Template name, e.g. “the Monday shot”"
+  },
+  "reminders": {
+    "title": "Dose reminder",
+    "dueBody": "{name} is due",
+    "overdueBody": "{name} is overdue — don't forget it"
+  },
+  "account": {
+    "title": "Account",
+    "signedOut": "Signed out — records live only on this device",
+    "signIn": "Sign in",
+    "register": "Register",
+    "username": "Username",
+    "password": "Password",
+    "displayName": "Display name (optional)",
+    "newHere": "No account? Register",
+    "haveAccount": "Have an account? Sign in",
+    "unlock": "Unlock",
+    "unlockNeeded": "Enter your password to unlock sync — the data key never leaves this device",
+    "unlockFailed": "The password does not unwrap the data key",
+    "logout": "Sign out",
+    "syncNow": "Sync now",
+    "syncing": "Syncing…",
+    "syncIdle": "Sync ready",
+    "syncError": "Sync error",
+    "neverSynced": "Never synced",
+    "lastSynced": "Last synced",
+    "localOnly": "Local only",
+    "encryptionNote": "Records are encrypted before they leave the device. The server stores ciphertext — but encryption happens in served JavaScript, so a malicious deploy could still capture the password at login. This is not end-to-end encryption in the formal sense."
+  }
 }

@@ -11,7 +11,7 @@
  * with the KEK it derives locally from the password, and from that moment
  * the data key exists only on the device.
  */
-import { createError, readBody } from 'h3';
+import { defineEventHandler, createError, readBody } from 'h3';
 
 import { useDb } from '../../utils/db';
 import { verifyPassword } from '../../utils/authCrypto';
