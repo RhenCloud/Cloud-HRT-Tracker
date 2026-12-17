@@ -52,6 +52,40 @@ async function unlock(): Promise<void> {
     }
 }
 
+const confirmingDelete = ref(false);
+const deletePassword = ref('');
+
+/** The plaintext export: the local store is already decrypted, so this is a dump, not a decrypt. */
+async function exportData(): Promise<void> {
+    const { recordStore } = await import('../utils/db');
+    const records = await recordStore.all();
+    const blob = new Blob(
+        [JSON.stringify({ exportedAt: new Date().toISOString(), records }, null, 2)],
+        { type: 'application/json' },
+    );
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `hana-export-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+}
+
+async function deleteAccount(): Promise<void> {
+    busy.value = true;
+    error.value = null;
+    try {
+        await $fetch('/api/account/delete', { method: 'POST', body: { password: deletePassword.value } });
+        await sync.logout();
+        confirmingDelete.value = false;
+    } catch (err) {
+        error.value = err instanceof Error ? err.message : String(err);
+    } finally {
+        busy.value = false;
+        deletePassword.value = '';
+    }
+}
+
 const statusLabel = computed(() => {
     switch (sync.status.value) {
         case 'syncing': return t('account.syncing');
@@ -123,6 +157,36 @@ const lastSyncedLabel = computed(() => {
                 <UButton variant="link" block @click="mode = mode === 'signin' ? 'register' : 'signin'">
                     {{ mode === 'signin' ? t('account.newHere') : t('account.haveAccount') }}
                 </UButton>
+            </div>
+        </UCard>
+
+        <!-- Data export: always available, signed in or not — the local store is the plaintext source. -->
+        <UCard>
+            <div class="flex items-center justify-between">
+                <p class="text-sm">{{ t('account.exportData') }}</p>
+                <UButton variant="outline" @click="exportData">{{ t('account.exportData') }}</UButton>
+            </div>
+        </UCard>
+
+        <!-- Danger zone, signed in only. -->
+        <UCard v-if="sync.user.value">
+            <div class="space-y-3">
+                <p class="text-sm font-medium text-error">{{ t('account.dangerZone') }}</p>
+                <template v-if="!confirmingDelete">
+                    <UButton color="error" variant="outline" @click="confirmingDelete = true">
+                        {{ t('account.deleteAccount') }}
+                    </UButton>
+                </template>
+                <template v-else>
+                    <p class="text-sm">{{ t('account.deleteConfirm') }}</p>
+                    <UInput v-model="deletePassword" type="password" :placeholder="t('account.password')" />
+                    <div class="flex gap-2">
+                        <UButton color="error" :loading="busy" @click="deleteAccount">{{ t('account.deleteAccount') }}</UButton>
+                        <UButton color="neutral" variant="outline" @click="confirmingDelete = false; deletePassword = ''">
+                            {{ t('common.cancel') }}
+                        </UButton>
+                    </div>
+                </template>
             </div>
         </UCard>
 

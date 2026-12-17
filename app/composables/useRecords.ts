@@ -111,6 +111,16 @@ export function useRecords() {
         const rec = makeRecord('scalar', nowH(), next, 'scalar:settings');
         rec.updatedAt = Date.now();
         await recordStore.put(rec as HanaRecord);
+        // The encrypted pipe stays the sync authority; the plaintext settings
+        // columns are a denormalized copy the server's own features (sharing,
+        // Phase 4) can read without the key. Fire-and-forget — a missed copy
+        // is refreshed by the next settings write, never by a repair pass.
+        if (import.meta.client) {
+            void import('./useSync').then(({ useSync }) => {
+                const sync = useSync();
+                if (sync.user.value) sync.pushSettings(next).catch(() => undefined);
+            });
+        }
     }
 
     return {
@@ -128,6 +138,7 @@ export function useRecords() {
         savePlan,
         saveTemplate,
         remove,
+        reload: refresh,
         saveSettings,
         refresh,
     };

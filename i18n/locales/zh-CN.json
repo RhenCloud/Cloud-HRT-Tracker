@@ -219,6 +219,12 @@
     "neverSynced": "从未同步",
     "lastSynced": "上次同步",
     "localOnly": "仅本地",
-    "encryptionNote": "记录在离开设备前加密。服务器存的是密文——但加密发生在服务端下发的 JavaScript 里，恶意部署仍可在登录瞬间捕获密码。这不是形式意义的端到端加密。"
+    "encryptionNote": "记录在离开设备前加密。服务器存的是密文——但加密发生在服务端下发的 JavaScript 里，恶意部署仍可在登录瞬间捕获密码。这不是形式意义的端到端加密。",
+    "exportData": "导出数据",
+    "exportDone": "已导出 JSON",
+    "dangerZone": "危险操作",
+    "deleteAccount": "删除账号",
+    "deleteConfirm": "这将永久删除服务器上的账号与全部云端记录（本设备上的副本不受影响）。输入密码确认：",
+    "deleted": "账号已删除"
   }
 }

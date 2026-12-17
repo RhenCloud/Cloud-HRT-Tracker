@@ -219,6 +219,12 @@
     "neverSynced": "Never synced",
     "lastSynced": "Last synced",
     "localOnly": "Local only",
-    "encryptionNote": "Records are encrypted before they leave the device. The server stores ciphertext — but encryption happens in served JavaScript, so a malicious deploy could still capture the password at login. This is not end-to-end encryption in the formal sense."
+    "encryptionNote": "Records are encrypted before they leave the device. The server stores ciphertext — but encryption happens in served JavaScript, so a malicious deploy could still capture the password at login. This is not end-to-end encryption in the formal sense.",
+    "exportData": "Export data",
+    "exportDone": "JSON exported",
+    "dangerZone": "Danger zone",
+    "deleteAccount": "Delete account",
+    "deleteConfirm": "This permanently deletes the account and all cloud records (the copy on this device is unaffected). Confirm with your password:",
+    "deleted": "Account deleted"
   }
 }

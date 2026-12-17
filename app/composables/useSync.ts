@@ -266,7 +266,13 @@ export function useSync() {
         inFlight = (async () => {
             try {
                 await push();
-                await pull();
+                const pulled = await pull();
+                if (pulled > 0) {
+                    // Rows landed in the store beneath the reactive layer —
+                    // without this the UI keeps showing the pre-sync snapshot.
+                    const { useRecords } = await import('./useRecords');
+                    await useRecords().reload();
+                }
                 status.value = 'idle';
                 lastSyncedAt.value = Date.now();
             } catch (err) {
