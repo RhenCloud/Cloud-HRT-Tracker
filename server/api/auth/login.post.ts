@@ -39,11 +39,14 @@ export default defineEventHandler(async (event) => {
         throw createError({ statusCode: 401, message: 'invalid username or password' });
     }
 
+    const wrap = await db.prepare(
+        `SELECT wrapped_dek FROM wrapped_deks WHERE user_id = ? AND kind = 'password'`,
+    ).get<{ wrapped_dek: string }>(user.id);
     await createSession(event, user.id);
     return {
         id: user.id,
         username: user.username,
         displayName: user.display_name,
-        wrappedDek: user.wrapped_dek,
+        wrappedDek: wrap?.wrapped_dek ?? null,
     };
 });

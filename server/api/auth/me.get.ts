@@ -7,13 +7,18 @@
 import { defineEventHandler } from 'h3';
 
 import { requireUser } from '../../utils/session';
+import { useDb } from '../../utils/db';
 
 export default defineEventHandler(async (event) => {
     const user = await requireUser(event);
+    const db = await useDb(event);
+    const wrap = await db.prepare(
+        `SELECT wrapped_dek FROM wrapped_deks WHERE user_id = ? AND kind = 'password'`,
+    ).get<{ wrapped_dek: string }>(user.id);
     return {
         id: user.id,
         username: user.username,
         displayName: user.display_name,
-        wrappedDek: user.wrapped_dek,
+        wrappedDek: wrap?.wrapped_dek ?? null,
     };
 });

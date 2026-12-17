@@ -313,6 +313,10 @@ export function useSync() {
         lastError: readonly(lastError),
         lastSyncedAt: readonly(lastSyncedAt),
         undecryptable: readonly(undecryptable),
+        // The raw DEK, exposed readonly for key-wrapping operations (apikey
+        // minting). It is the account's crown jewel in base64 — consumers
+        // must need it, not merely find it convenient.
+        dek: readonly(dekRef),
         locked: computed(() => user.value !== null && dekRef.value === null),
         register, login, logout, bootstrap, unlock, syncNow, pushSettings,
     };

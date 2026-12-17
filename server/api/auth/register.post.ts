@@ -79,10 +79,21 @@ export default defineEventHandler(async (event) => {
     }
     await db
         .prepare(
-            'INSERT INTO users (id, username, display_name, password_hash, password_set_at, wrapped_dek, sync_version, created_at, updated_at) '
-            + 'VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)',
+            'INSERT INTO users (id, username, display_name, password_hash, password_set_at, sync_version, created_at, updated_at) '
+            + 'VALUES (?, ?, ?, ?, ?, 0, ?, ?)',
         )
-        .run(userId, username, body.displayName?.trim() || null, await hashPassword(password), now, body.wrappedDek, now, now);
+        .run(userId, username, body.displayName?.trim() || null, await hashPassword(password), now, now, now);
+    // The password wrap lives in the unified table — one mechanism, two
+    // kinds of key. The salt column stores the deterministic PBKDF2 salt
+    // string itself (documentary; the client hardcodes the derivation).
+    if (typeof body.wrappedDek === 'string' && body.wrappedDek.length > 0) {
+        await db
+            .prepare(
+                `INSERT INTO wrapped_deks (id, user_id, kind, ref_id, salt, wrapped_dek, created_at)
+                 VALUES (?, ?, 'password', NULL, ?, ?, ?)`,
+            )
+            .run('wrap-pw-' + userId, userId, 'hrt-cloud-v1:' + userId, body.wrappedDek, Date.now());
+    }
     // Settings row with defaults — one row per user, created once, updated forever.
     await db
         .prepare('INSERT INTO user_settings (user_id, updated_at) VALUES (?, ?)')

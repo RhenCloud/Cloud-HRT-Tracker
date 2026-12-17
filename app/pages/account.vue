@@ -165,6 +165,8 @@ const lastSyncedLabel = computed(() => {
             </div>
         </UCard>
 
+        <ApiKeyPanel />
+
         <SharePanel />
 
         <!-- Data export: always available, signed in or not — the local store is the plaintext source. -->

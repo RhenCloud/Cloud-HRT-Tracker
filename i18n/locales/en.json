@@ -257,5 +257,17 @@
     "revoked": "Revoked",
     "noShares": "No share links yet",
     "needDoses": "At least one dose record is needed to share a curve"
+  },
+  "keys": {
+    "title": "API keys",
+    "create": "Create key",
+    "name": "Name",
+    "namePlaceholder": "e.g. Claude Desktop",
+    "scopes": "Scopes",
+    "createButton": "Generate key",
+    "copyHint": "The full key is shown only once — copy it into the client that will use it now. It cannot be recovered; a lost key means a new one.",
+    "nameRequired": "Name required",
+    "revoked": "revoked",
+    "lastUsed": "last used"
   }
 }

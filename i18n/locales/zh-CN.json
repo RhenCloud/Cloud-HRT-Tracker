@@ -257,5 +257,17 @@
     "revoked": "已撤销",
     "noShares": "还没有分享链接",
     "needDoses": "至少需要一条用药记录才能分享曲线"
+  },
+  "keys": {
+    "title": "API 密钥",
+    "create": "创建密钥",
+    "name": "名称",
+    "namePlaceholder": "例如：Claude Desktop",
+    "scopes": "权限范围",
+    "createButton": "生成密钥",
+    "copyHint": "完整密钥只显示这一次——请立即复制到要使用它的客户端。丢失后无法找回，只能新建。",
+    "nameRequired": "请输入名称",
+    "revoked": "已撤销",
+    "lastUsed": "最后使用"
   }
 }
