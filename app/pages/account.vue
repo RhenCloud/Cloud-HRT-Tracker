@@ -55,20 +55,25 @@ async function unlock(): Promise<void> {
 const confirmingDelete = ref(false);
 const deletePassword = ref('');
 
-/** The plaintext export: the local store is already decrypted, so this is a dump, not a decrypt. */
-async function exportData(): Promise<void> {
-    const { recordStore } = await import('../utils/db');
-    const records = await recordStore.all();
-    const blob = new Blob(
-        [JSON.stringify({ exportedAt: new Date().toISOString(), records }, null, 2)],
-        { type: 'application/json' },
-    );
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `hana-export-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+/**
+ * The plaintext export: the local store is already decrypted, so this is a
+ * format conversion, not a decryption. JSON is the lossless form; the CSVs
+ * are the interoperable one, one file per record family because a CSV is a
+ * flat table and a record store is not.
+ */
+async function exportData(format: 'json' | 'csv'): Promise<void> {
+    const day = new Date().toISOString().slice(0, 10);
+    if (format === 'json') {
+        const { recordStore } = await import('../utils/db');
+        const { fullJson, downloadText } = await import('../utils/exportData');
+        downloadText(`hana-export-${day}.json`, fullJson(await recordStore.all()), 'application/json');
+        return;
+    }
+    const { dosesCsv, labsCsv, journalsCsv, downloadText } = await import('../utils/exportData');
+    const { doses, labs, journals } = useRecords();
+    downloadText(`hana-doses-${day}.csv`, dosesCsv(doses.value), 'text/csv');
+    downloadText(`hana-labs-${day}.csv`, labsCsv(labs.value), 'text/csv');
+    downloadText(`hana-journals-${day}.csv`, journalsCsv(journals.value), 'text/csv');
 }
 
 async function deleteAccount(): Promise<void> {
@@ -166,7 +171,10 @@ const lastSyncedLabel = computed(() => {
         <UCard>
             <div class="flex items-center justify-between">
                 <p class="text-sm">{{ t('account.exportData') }}</p>
-                <UButton variant="outline" @click="exportData">{{ t('account.exportData') }}</UButton>
+                <div class="flex gap-2">
+                    <UButton variant="outline" @click="exportData('json')">JSON</UButton>
+                    <UButton variant="outline" @click="exportData('csv')">CSV</UButton>
+                </div>
             </div>
         </UCard>
 
