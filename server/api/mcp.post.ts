@@ -24,6 +24,25 @@ import { decryptRow } from '../utils/mcpData';
 import { useDb } from '../utils/db';
 import { runSimulation, interpolateConcentration_E2 } from '../../app/domain/logic';
 import type { DoseEvent } from '../../app/domain/logic';
+import { dekEncrypt } from '../utils/keyCrypto';
+
+/**
+ * Encrypt a record body into the client's wire format: the JSON string of
+ * `{cloud:1, iv, data}` where data is ciphertext+tag in one base64 blob.
+ * dekEncrypt already returns iv||ct||tag compact — but the CLIENT expects
+ * the split-field envelope, so this re-splits. Formats are agreements, and
+ * the agreement was made by the browser long before this server existed.
+ */
+async function dekEncryptJson(dek: Buffer, plaintext: string): Promise<string> {
+    const compact = Buffer.from(await dekEncrypt(dek, plaintext), 'base64');
+    const iv = compact.subarray(0, 12);
+    const rest = compact.subarray(12);
+    return JSON.stringify({
+        cloud: 1,
+        iv: iv.toString('base64'),
+        data: rest.toString('base64'),
+    });
+}
 
 const SERVER_NAME = 'hana-tracker';
 const SERVER_VERSION = '0.1.0';
@@ -132,6 +151,54 @@ const TOOLS = [
             SAFETY_NOTE,
         inputSchema: { type: 'object', properties: {} },
         scope: 'read:plans' as const,
+    },
+    {
+        name: 'hana_log_journal',
+        title: 'Log a journal entry',
+        description:
+            'Write one journal entry to the user\u2019s record. Journals are free-text ' +
+            'notes with a timestamp — symptoms, mood, anything the user dictates. ' +
+            'This writes REAL DATA into the encrypted log: confirm the entry text with ' +
+            'the user before calling, and never invent entries the user did not dictate.',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                note: { type: 'string', description: 'The entry text, exactly as the user dictated it. 1–10000 characters.' },
+                timeH: { type: 'number', description: 'Unix hours; defaults to now.' },
+            },
+            required: ['note'],
+        },
+        scope: 'write:records' as const,
+    },
+    {
+        name: 'hana_log_dose',
+        title: 'Log a dose',
+        description:
+            'Write one dose record — a medication the user says they actually took. ' +
+            'This is the highest-stakes write in the system: the dose log feeds the ' +
+            'concentration simulation, so a wrong entry corrupts every subsequent ' +
+            'estimate. NEVER infer or guess a dose; log exactly what the user states, ' +
+            'and repeat the entry back to them before writing when anything is ambiguous. ' +
+            'Dose is in mg of the ester/compound, not estradiol-equivalent. ' +
+            SAFETY_NOTE,
+        inputSchema: {
+            type: 'object',
+            properties: {
+                route: {
+                    type: 'string',
+                    description: 'One of: sublingual, injection, patchApply, gel, oral.',
+                    enum: ['sublingual', 'injection', 'patchApply', 'gel', 'oral'],
+                },
+                ester: {
+                    type: 'string',
+                    description: 'The compound/ester. E2, EB, EV, EC, EN, EU for estradiol esters; T, TC, TE, TU for testosterone; CPA, SPIRO, BICAL, P4, MPA, NET, RALOX, FIN, DUT, GNRH are recorded but not simulated.',
+                },
+                doseMG: { type: 'number', description: 'Dose in mg of the compound. Must be positive.' },
+                timeH: { type: 'number', description: 'Unix hours of administration; defaults to now.' },
+            },
+            required: ['route', 'ester', 'doseMG'],
+        },
+        scope: 'write:records' as const,
     },
     {
         name: 'hana_get_settings',
@@ -328,6 +395,80 @@ async function callTool(
                 calibrationHistory,
                 updatedAtH: row.updated_at,
             },
+        }, null, 2));
+    }
+
+    if (tool.name === 'hana_log_journal' || tool.name === 'hana_log_dose') {
+        // Write path. The record is encrypted HERE, on the server, with the
+        // request-scoped DEK — the one place server-side plaintext exists by
+        // design. The output shape is the client's wire format byte-for-byte:
+        // `{cloud:1,iv,data}` JSON whose plaintext is `{"takenAt":...,"payload":...}`.
+        // Anything else and the owner's own app would render its newest rows
+        // unreadable — a corruption invisible until the next sync.
+        const nowH = Date.now() / 3_600_000;
+        const timeH = typeof args.timeH === 'number' && Number.isFinite(args.timeH) ? args.timeH : nowH;
+
+        let payload: Record<string, unknown>;
+        if (tool.name === 'hana_log_journal') {
+            const note = typeof args.note === 'string' ? args.note.trim() : '';
+            if (!note) return toolError('note must be a non-empty string');
+            if (note.length > 10_000) return toolError('note exceeds 10000 characters');
+            payload = { timeH, note };
+        } else {
+            const routes = ['sublingual', 'injection', 'patchApply', 'gel', 'oral'];
+            const esters = ['E2', 'EB', 'EV', 'EC', 'EN', 'EU', 'CPA', 'T', 'TC', 'TE', 'TU', 'SPIRO', 'BICAL', 'P4', 'MPA', 'NET', 'RALOX', 'FIN', 'DUT', 'GNRH'];
+            if (typeof args.route !== 'string' || !routes.includes(args.route)) {
+                return toolError(`route must be one of: ${routes.join(', ')}`);
+            }
+            if (typeof args.ester !== 'string' || !esters.includes(args.ester)) {
+                return toolError(`ester must be one of: ${esters.join(', ')}`);
+            }
+            const doseMG = Number(args.doseMG);
+            if (!Number.isFinite(doseMG) || doseMG <= 0 || doseMG > 1000) {
+                return toolError('doseMG must be a positive number of milligrams (sanity ceiling 1000)');
+            }
+            const weightRow = await db.prepare(
+                'SELECT body_weight_kg FROM user_settings WHERE user_id = ?',
+            ).get<{ body_weight_kg: number | null }>(auth.userId);
+            payload = {
+                route: args.route,
+                timeH,
+                doseMG,
+                ester: args.ester,
+                weightKG: weightRow?.body_weight_kg ?? 60,
+                extras: {},
+            };
+        }
+
+        // Envelope and row semantics mirror /api/sync/push exactly: same
+        // version bump, same LWW guard, same tombstone resurrection rule.
+        // A record written here is indistinguishable from one the browser
+        // pushed, which is precisely the point — sync is format, not origin.
+        const id = crypto.randomUUID();
+        const inner = JSON.stringify({ takenAt: timeH, payload });
+        const ciphertext = await dekEncryptJson(dek, inner);
+        const updatedAt = Date.now();
+
+        const bumped = await db.prepare('UPDATE users SET sync_version = sync_version + 1 WHERE id = ?').run(auth.userId);
+        if (bumped.changes !== 1) return toolError('sync version bump failed');
+        const versionRow = await db.prepare('SELECT sync_version FROM users WHERE id = ?').get<{ sync_version: number }>(auth.userId);
+        const version = versionRow!.sync_version; // SAFETY: the UPDATE above matched this row.
+
+        const category = tool.name === 'hana_log_journal' ? 'journal' : 'dose';
+        await db.transaction(async (tx) => {
+            await tx.prepare(
+                `INSERT INTO records (id, user_id, taken_at, category, payload_encrypted, sync_version, created_at, updated_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            ).run(id, auth.userId, timeH, category, ciphertext, version, nowH, updatedAt);
+            await tx.prepare('DELETE FROM tombstones WHERE user_id = ? AND record_id = ?').run(auth.userId, id);
+        });
+
+        return toolText(JSON.stringify({
+            note: 'Written to the encrypted record log. It will appear in the user\u2019s app on their next sync pull. ' + SAFETY_NOTE,
+            id,
+            category,
+            timeH,
+            echo: payload,
         }, null, 2));
     }
 
