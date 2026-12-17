@@ -103,17 +103,29 @@ const sparkPoints = computed<CurvePoint[]>(() => {
         <!-- Current level: the one number the whole app exists to answer. -->
         <section class="flex flex-col gap-2">
             <p class="text-sm text-hana-soft">{{ t('home.currentLevel') }}</p>
-            <div v-if="levelDisplay !== null" class="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-                <p class="hana-num text-6xl leading-none font-semibold">
-                    {{ levelDisplay }}
-                    <span class="text-base font-normal text-hana-soft">pg/mL</span>
-                </p>
-                <div
-                    v-if="sparkPoints.length > 1"
-                    class="w-full max-w-sm text-hana-signal"
-                    :title="t('home.last30d')"
-                >
-                    <Sparkline :points="sparkPoints" />
+            <div
+                v-if="levelDisplay !== null"
+                class="flex flex-wrap items-end gap-x-8 gap-y-4"
+            >
+                <!-- The gauge: liquid level IS the reading. 18:42 canvas,
+                     rendered at 4× on phones (72×168), taller on wide screens. -->
+                <VialGauge
+                    :level="currentE2"
+                    class="h-40 w-auto text-hana-ink md:h-44"
+                />
+
+                <div class="flex min-w-0 flex-1 flex-col gap-3">
+                    <p class="hana-num text-6xl leading-none font-semibold">
+                        {{ levelDisplay }}
+                        <span class="text-base font-normal text-hana-soft">pg/mL</span>
+                    </p>
+                    <div
+                        v-if="sparkPoints.length > 1"
+                        class="w-full max-w-md text-hana-signal"
+                        :title="t('home.last30d')"
+                    >
+                        <Sparkline :points="sparkPoints" />
+                    </div>
                 </div>
             </div>
             <p v-else class="text-sm text-hana-soft">{{ t('home.noRecords') }}</p>
