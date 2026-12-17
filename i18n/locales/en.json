@@ -56,13 +56,28 @@
     },
     "patch": {
       "releaseRate": "Release rate (µg/day)",
-      "wearHours": "Wear duration (hours)"
+      "wearHours": "Wear duration (hours)",
+      "whichRemove": "Which patch comes off",
+      "noneOpen": "No patch currently worn"
     },
     "injection": {
       "concentration": "Concentration (mg/mL)",
       "vehicle": "Formulation",
       "vehicleOil": "Oil",
-      "vehicleAqueous": "Aqueous microcrystalline"
+      "vehicleAqueous": "Aqueous microcrystalline",
+      "site": "Injection site",
+      "siteHint": "Rotating sites avoids scar tissue degrading absorption",
+      "siteUnset": "Don't record",
+      "siteSuggested": "suggested",
+      "sites": {
+        "gluteLeft": "Left glute",
+        "gluteRight": "Right glute",
+        "thighLeft": "Left thigh",
+        "thighRight": "Right thigh",
+        "deltoidLeft": "Left deltoid",
+        "deltoidRight": "Right deltoid",
+        "abdomen": "Abdomen"
+      }
     },
     "sublingual": {
       "theta": "Absorption fraction θ",

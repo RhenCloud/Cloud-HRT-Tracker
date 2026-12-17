@@ -167,8 +167,27 @@ export enum ExtraKey {
      * 1 = aqueous microcrystalline suspension (Cyclofem / Mesigyna, Tmax ~1.5d).
      * Currently applied to Estradiol Cypionate (EC).
      */
-    vehicle = "vehicle"
+    vehicle = "vehicle",
+    /**
+     * Injection site, as an index into INJECTION_SITE_ORDER. NOT a
+     * pharmacokinetic input — the engine never reads it. It exists for
+     * rotation hygiene: repeated injections into the same site build scar
+     * tissue that degrades absorption, so the record keeps where each dose
+     * went and the UI nudges the user off their last site. Being an index,
+     * the order of INJECTION_SITE_ORDER is append-only forever.
+     */
+    injectionSite = "injectionSite"
 }
+
+/**
+ * Injection sites in the order the form offers them. Append-only: a record
+ * stores the index, so reordering silently rewrites history. Covers the
+ * common self-injection sites for both intramuscular (glute, thigh,
+ * deltoid) and the rare subcutaneous abdomen.
+ */
+export const INJECTION_SITE_ORDER = [
+    'gluteLeft', 'gluteRight', 'thighLeft', 'thighRight', 'deltoidLeft', 'deltoidRight', 'abdomen',
+] as const
 
 
 export enum VehicleType {

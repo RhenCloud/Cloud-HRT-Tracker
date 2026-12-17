@@ -56,13 +56,28 @@
     },
     "patch": {
       "releaseRate": "释放速率 (µg/天)",
-      "wearHours": "佩戴时长 (小时)"
+      "wearHours": "佩戴时长 (小时)",
+      "whichRemove": "撕下哪一片",
+      "noneOpen": "没有在贴的贴片"
     },
     "injection": {
       "concentration": "浓度 (mg/mL)",
       "vehicle": "剂型",
       "vehicleOil": "油剂",
-      "vehicleAqueous": "水性微晶"
+      "vehicleAqueous": "水性微晶",
+      "site": "注射部位",
+      "siteHint": "轮换部位避免瘢痕组织影响吸收",
+      "siteUnset": "不记录",
+      "siteSuggested": "建议",
+      "sites": {
+        "gluteLeft": "左臀",
+        "gluteRight": "右臀",
+        "thighLeft": "左大腿",
+        "thighRight": "右大腿",
+        "deltoidLeft": "左三角肌",
+        "deltoidRight": "右三角肌",
+        "abdomen": "腹部"
+      }
     },
     "sublingual": {
       "theta": "吸收比例 θ",

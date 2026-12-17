@@ -10,7 +10,7 @@ import { Ester, Route, type DosePayload } from '../domain/records';
 // The domain ExtraKey — not the vendor one — because it is the superset the
 // dose records actually carry (patchWearH exists only here). The vendor
 // adapter resolves the same string keys at simulation time.
-import { ExtraKey } from '../domain/logic';
+import { ExtraKey, INJECTION_SITE_ORDER } from '../domain/logic';
 import { GEL_PRODUCTS } from '../pk/vendor/pk';
 
 const props = defineProps<{
@@ -25,7 +25,7 @@ const { t } = useI18n();
 const { addDose, settings } = useRecords();
 
 const routeOptions = [
-    Route.injection, Route.gel, Route.patchApply, Route.oral, Route.sublingual,
+    Route.injection, Route.gel, Route.patchApply, Route.patchRemove, Route.oral, Route.sublingual,
 ] as const;
 
 // Typed as the full enum — USelect infers its model type from the items, and a
@@ -48,6 +48,8 @@ const gelCoApplied = ref<number>(0);
 const gelSite = ref<string>('arm');
 const patchReleaseRate = ref<number | null>(null);
 const patchWearH = ref<number | null>(null);
+const patchRemovalFor = ref<string>('');
+const injectionSite = ref<number | null>(null);
 const sublingualTheta = ref<number | null>(null);
 const saving = ref(false);
 const error = ref<string>('');
@@ -63,9 +65,62 @@ const defaultEster: Partial<Record<Route, Ester>> = {
 watch(route, (r) => {
     const d = defaultEster[r];
     if (d) ester.value = d;
+    // Entering the injection form seeds the rotation suggestion as the
+    // default — the user can override, but the zero-effort path rotates.
+    if (r === Route.injection && injectionSite.value === null && suggestedSite.value !== null) {
+        injectionSite.value = suggestedSite.value;
+    }
+    if (r === Route.patchRemove && !patchRemovalFor.value && openPatches.value.length > 0) {
+        patchRemovalFor.value = String(openPatches.value[0]!.payload.extras?.patchInstanceId ?? openPatches.value[0]!.id);
+    }
 });
 
-const doseValid = computed(() => doseMG.value !== null && doseMG.value > 0);
+const { doses } = useRecords();
+
+/**
+ * Rotation suggestion: the site after the one the most recent injection
+ * used, walking the fixed order. The point is not enforcement — the user
+ * may have good reasons — but making the rotation-free choice the default,
+ * because scar tissue builds silently and nobody keeps the count in their
+ * head. Records without a site simply don't participate.
+ */
+const suggestedSite = computed<number | null>(() => {
+    const last = doses.value
+        .filter((d) => d.payload.route === Route.injection)
+        .sort((a, b) => b.takenAt - a.takenAt)[0];
+    const prev = last?.payload.extras?.[ExtraKey.injectionSite];
+    if (typeof prev !== 'number') return null;
+    return (prev + 1) % INJECTION_SITE_ORDER.length;
+});
+
+/** Patches currently on the skin: applies not yet terminated by a removal. */
+const openPatches = computed(() => {
+    const applies = doses.value
+        .filter((d) => d.payload.route === Route.patchApply)
+        .sort((a, b) => b.takenAt - a.takenAt);
+    const removedFor = new Set(
+        doses.value
+            .filter((d) => d.payload.route === Route.patchRemove)
+            .map((d) => String(d.payload.extras?.patchRemovalFor ?? ''))
+            .filter(Boolean),
+    );
+    const nowH = Date.now() / 3600000;
+    return applies.filter((d) => {
+        const instanceId = String(d.payload.extras?.patchInstanceId ?? d.id);
+        if (removedFor.has(instanceId)) return false;
+        // A patch past its planned wear is already ended in the engine's
+        // eyes; offering it for removal would resurrect it.
+        const wearH = d.payload.extras?.[ExtraKey.patchWearH];
+        if (typeof wearH === 'number' && wearH > 0 && d.payload.timeH + wearH <= nowH) return false;
+        return true;
+    });
+});
+
+// A removal has no dose — doseValid would lock the form forever otherwise.
+const doseValid = computed(() =>
+    route.value === Route.patchRemove
+        ? patchRemovalFor.value !== ''
+        : doseMG.value !== null && doseMG.value > 0);
 
 // GelSite is a string enum upstream; the extras bag is numeric, so the form
 // maps the user's pick onto the same index order the engine resolves.
@@ -76,6 +131,7 @@ function buildExtras(): DosePayload['extras'] {
     if (route.value === Route.injection) {
         if (concentration.value) extras[ExtraKey.concentrationMGmL] = concentration.value;
         extras[ExtraKey.vehicle] = vehicle.value;
+        if (injectionSite.value !== null) extras[ExtraKey.injectionSite] = injectionSite.value;
     } else if (route.value === Route.gel) {
         extras[ExtraKey.gelProductId] = gelProductId.value;
         if (gelArea.value) extras[ExtraKey.areaCM2] = gelArea.value;
@@ -85,6 +141,8 @@ function buildExtras(): DosePayload['extras'] {
     } else if (route.value === Route.patchApply) {
         if (patchReleaseRate.value) extras[ExtraKey.releaseRateUGPerDay] = patchReleaseRate.value;
         if (patchWearH.value) extras[ExtraKey.patchWearH] = patchWearH.value;
+    } else if (route.value === Route.patchRemove) {
+        if (patchRemovalFor.value) extras.patchRemovalFor = patchRemovalFor.value;
     } else if (route.value === Route.sublingual) {
         if (sublingualTheta.value) extras[ExtraKey.sublingualTheta] = sublingualTheta.value;
     }
@@ -102,8 +160,11 @@ async function save(): Promise<void> {
         await addDose({
             route: route.value,
             timeH,
-            doseMG: doseMG.value as number,
-            ester: ester.value,
+            // A removal carries no dose and no meaningful ester — the engine
+            // records-not-models it regardless. E2/doseMG 0 are the neutral
+            // values, and dose input is hidden for this route.
+            doseMG: route.value === Route.patchRemove ? 0 : doseMG.value as number,
+            ester: route.value === Route.patchRemove ? Ester.E2 : ester.value,
             weightKG: settings.value.bodyWeightKG,
             extras: buildExtras(),
         });
@@ -140,7 +201,9 @@ async function save(): Promise<void> {
                     </button>
                 </div>
 
-                <UFormField :label="t('dose.ester')">
+                <!-- Ester is meaningless for a removal; offering it would
+                     record noise. -->
+                <UFormField v-if="route !== 'patchRemove'" :label="t('dose.ester')">
                     <USelect
                         v-model="ester"
                         :items="esterOptions.map(e => ({ value: e, label: t(`dose.esters.${e}`) }))"
@@ -148,7 +211,9 @@ async function save(): Promise<void> {
                     />
                 </UFormField>
 
-                <UFormField :label="t('dose.amount') + ' (mg)'" :hint="t('dose.amountHint')">
+                <!-- A removal carries no dose; the input would invite a
+                     meaningless number. -->
+                <UFormField v-if="route !== 'patchRemove'" :label="t('dose.amount') + ' (mg)'" :hint="t('dose.amountHint')">
                     <UInput v-model.number="doseMG" type="number" min="0" step="0.1" class="w-full" />
                 </UFormField>
 
@@ -160,6 +225,22 @@ async function save(): Promise<void> {
                 <template v-if="route === 'injection'">
                     <UFormField :label="t('dose.injection.concentration')">
                         <UInput v-model.number="concentration" type="number" min="0" step="0.5" class="w-full" />
+                    </UFormField>
+                    <!-- Rotation aid, not a PK input: the engine never reads
+                         injectionSite. The default follows the suggestion so
+                         the rotation-free choice is also the zero-effort one. -->
+                    <UFormField :label="t('dose.injection.site')" :hint="t('dose.injection.siteHint')">
+                        <USelect
+                            v-model="injectionSite"
+                            :items="[
+                                { value: null, label: t('dose.injection.siteUnset') },
+                                ...INJECTION_SITE_ORDER.map((s, i) => ({
+                                    value: i,
+                                    label: t(`dose.injection.sites.${s}`) + (suggestedSite === i ? ' · ' + t('dose.injection.siteSuggested') : ''),
+                                })),
+                            ]"
+                            class="w-full"
+                        />
                     </UFormField>
                     <UFormField v-if="ester === 'EC'" :label="t('dose.injection.vehicle')">
                         <USelect
@@ -213,6 +294,25 @@ async function save(): Promise<void> {
                             <UInput v-model.number="patchWearH" type="number" min="0" class="w-full" />
                         </UFormField>
                     </div>
+                </template>
+
+                <!-- Patch removal: pick which of the still-open patches comes
+                     off. An explicit removal ends the release early — the
+                     engine pairs it to the apply, and it wins over the
+                     planned wear duration. -->
+                <template v-if="route === 'patchRemove'">
+                    <UFormField :label="t('dose.patch.whichRemove')">
+                        <USelect
+                            v-model="patchRemovalFor"
+                            :items="openPatches.map(d => ({
+                                value: String(d.payload.extras?.patchInstanceId ?? d.id),
+                                label: new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(d.payload.timeH * 3600000)),
+                            }))"
+                            :placeholder="t('dose.patch.noneOpen')"
+                            class="w-full"
+                        />
+                    </UFormField>
+                    <p v-if="openPatches.length === 0" class="text-sm text-hana-soft">{{ t('dose.patch.noneOpen') }}</p>
                 </template>
 
                 <!-- Sublingual extras -->

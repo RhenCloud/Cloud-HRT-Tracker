@@ -6,6 +6,7 @@
  * where mistakes get noticed and the fix must not be buried.
  */
 import type { DoseRecord, HanaRecord } from '../domain/records';
+import { ExtraKey, INJECTION_SITE_ORDER } from '../domain/logic';
 
 const { t, locale } = useI18n();
 const { doses, labs, journals, settings, remove } = useRecords();
@@ -60,7 +61,17 @@ function timeOf(record: HanaRecord): string {
 function describe(row: TimelineRow): string {
     if (row.kind === 'dose') {
         const p = (row.record as DoseRecord).payload;
-        return `${t(`dose.esters.${p.ester}`)} ${p.doseMG} mg · ${t(`dose.routes.${p.route}`)}`;
+        let base = `${t(`dose.esters.${p.ester}`)} ${p.doseMG} mg · ${t(`dose.routes.${p.route}`)}`;
+        if (p.route === 'patchRemove') {
+            // A removal has no dose or ester worth showing — what happened
+            // is the whole story.
+            base = t(`dose.routes.${p.route}`);
+        }
+        const site = p.extras?.[ExtraKey.injectionSite];
+        if (typeof site === 'number' && INJECTION_SITE_ORDER[site]) {
+            base += ` · ${t(`dose.injection.sites.${INJECTION_SITE_ORDER[site]}`)}`;
+        }
+        return base;
     }
     if (row.kind === 'lab') {
         const p = row.record.payload as { concValue: number; unit: string; analyte: string };
