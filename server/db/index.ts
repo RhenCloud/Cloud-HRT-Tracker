@@ -23,10 +23,17 @@ export interface DbRow {
  * nothing else in the codebase is allowed to assume more.
  */
 export interface DbStatement {
-    /** Rows for a SELECT. Never null — an empty result is an empty array. */
-    all<T extends DbRow = DbRow>(...params: unknown[]): Promise<T[]>;
+    /**
+     * Rows for a SELECT. Never null — an empty result is an empty array.
+     * The row type is the caller's claim about the query, not something the
+     * driver can check — so the generic is deliberately unconstrained: an
+     * `extends DbRow` bound would reject interfaces for want of an index
+     * signature while adding no real safety, since every value is `unknown`
+     * at runtime either way.
+     */
+    all<T = DbRow>(...params: unknown[]): Promise<T[]>;
     /** The first row of a SELECT, or null. */
-    get<T extends DbRow = DbRow>(...params: unknown[]): Promise<T | null>;
+    get<T = DbRow>(...params: unknown[]): Promise<T | null>;
     /**
      * A write. Returns the count of changed rows and, where the driver can
      * tell, the rowid of the last insert — inserts that need their key back
@@ -77,7 +84,9 @@ export async function migrate(db: Db, migrations: { name: string; sql: string }[
             await tx.exec(migration.sql);
             await tx
                 .prepare('INSERT INTO _migrations (name, applied_at) VALUES (?, ?)')
-                .run(migration.name, Date.now() / 1000);
+                // Bookkeeping or not, one time unit everywhere: unix hours,
+                // the unit the schema comment commits every table to.
+                .run(migration.name, Date.now() / 3_600_000);
         });
         justApplied.push(migration.name);
     }

@@ -16,11 +16,15 @@ describe('migration runner', () => {
         db = openNodeDb(':memory:');
     });
 
-    it('applies schema v1 and records it in the bookkeeping table', async () => {
+    it('applies every migration and records them in the bookkeeping table', async () => {
         const applied = await migrate(db, migrations);
-        expect(applied).toEqual(['0001_schema_v1']);
+        // List-driven rather than a hardcoded count: the assertion that
+        // matters is "what ran is exactly what was listed", and a literal
+        // array would silently pin the schema at whatever version the test
+        // was written against.
+        expect(applied).toEqual(migrations.map((m) => m.name));
         const rows = await db.prepare('SELECT name FROM _migrations').all<{ name: string }>();
-        expect(rows.map((r) => r.name)).toEqual(['0001_schema_v1']);
+        expect(rows.map((r) => r.name).sort()).toEqual(migrations.map((m) => m.name).sort());
     });
 
     it('is idempotent — a second run applies nothing', async () => {
@@ -35,7 +39,7 @@ describe('migration runner', () => {
             .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
             .all<{ name: string }>();
         const tables = rows.map((r) => r.name);
-        for (const table of ['users', 'sessions', 'api_tokens', 'user_settings', 'records', 'one_time_guards']) {
+        for (const table of ['users', 'sessions', 'api_tokens', 'user_settings', 'records', 'one_time_guards', 'tombstones', 'rate_limits']) {
             expect(tables).toContain(table);
         }
     });

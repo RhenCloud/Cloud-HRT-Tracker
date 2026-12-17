@@ -57,13 +57,13 @@ class D1Statement implements DbStatement {
         private readonly sql: string,
     ) {}
 
-    async all<T extends DbRow = DbRow>(...params: unknown[]): Promise<T[]> {
+    async all<T = DbRow>(...params: unknown[]): Promise<T[]> {
         const result = await this.binding.prepare(this.sql).bind(...params.map(coerce)).all<T>();
         assertSuccess(result as D1Result<DbRow>, this.sql);
         return result.results ?? [];
     }
 
-    async get<T extends DbRow = DbRow>(...params: unknown[]): Promise<T | null> {
+    async get<T = DbRow>(...params: unknown[]): Promise<T | null> {
         return this.binding.prepare(this.sql).bind(...params.map(coerce)).first<T>();
     }
 

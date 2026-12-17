@@ -26,11 +26,11 @@ function coerce(value: unknown): SqliteParam {
 class NodeStatement implements DbStatement {
     constructor(private readonly stmt: ReturnType<DatabaseSync['prepare']>) {}
 
-    async all<T extends DbRow = DbRow>(...params: unknown[]): Promise<T[]> {
+    async all<T = DbRow>(...params: unknown[]): Promise<T[]> {
         return this.stmt.all(...params.map(coerce)) as T[];
     }
 
-    async get<T extends DbRow = DbRow>(...params: unknown[]): Promise<T | null> {
+    async get<T = DbRow>(...params: unknown[]): Promise<T | null> {
         return (this.stmt.get(...params.map(coerce)) as T | undefined) ?? null;
     }
 
