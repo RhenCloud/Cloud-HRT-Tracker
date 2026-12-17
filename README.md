@@ -5,10 +5,9 @@ Kira HRT Tracker as a Nuxt 4 single-page application with a thin API
 server, deployable to Cloudflare Workers or a plain VPS with zero
 infrastructure beyond one SQLite file.
 
-> **Status: Phase 1 (foundations) complete.** The pharmacokinetic engine
-> is fully ported with regression coverage, the database layer and dual
-> deployment presets build and pass smoke tests. The user-facing app
-> shell arrives in Phase 2. The legacy codebase is preserved in
+> **Status: Phase 5 complete.** Recording, curves, calibration, plans,
+> reminders, encrypted cloud sync, share links, export, API keys, and an
+> MCP server all work end to end. The legacy codebase is preserved in
 > [`legacy/`](legacy/) for reference; for the old README see git history.
 
 ## Stack
@@ -64,14 +63,47 @@ typecheck and both deployment builds.
 
 ## Encryption model — honest disclaimer
 
-Records are encrypted client-side before upload with a key derived from
-your password, and the server stores ciphertext it cannot usefully read.
-This is **not end-to-end encryption** in the strong sense: the key
-derivation happens where the server could in principle observe it, and a
-compromised or malicious server deployment could capture passwords at
-login. It protects your data at rest against database dumps and casual
-access — not against a hostile operator of the server itself. Self-host
-if that distinction matters to you.
+Records are encrypted client-side before upload. The account key (DEK)
+is a random 256-bit value wrapped independently for each credential —
+your password, and every API key you mint. The database therefore
+contains zero decryption material: ciphertext, wrapped ciphertext, and
+fast hashes of strong keys. A stolen database file yields nothing.
+
+This is **not end-to-end encryption** in the strong sense. The client
+code itself is served by the server, so a hostile operator could serve
+a build that captures your password at login. And any API key minted
+with the `decrypt` scope lets the *server* decrypt your records for the
+duration of requests bearing that key — that is the deliberate mechanism
+that makes MCP possible, and it exists only inside memory, only while
+the key is presented. Revoking a key deletes its wrapped copy of the DEK
+and its decryption path dies with it.
+
+**Do not deploy this where you do not control the server.** The threat
+model assumes operator and user are the same person — self-hosting.
+The full reasoning, including what is *not* protected, is in
+[`docs/encryption-architecture.md`](docs/encryption-architecture.md).
+
+## MCP server
+
+`POST /api/mcp` speaks the Model Context Protocol (Streamable HTTP,
+stateless). Point a client like Claude Desktop at it with a Bearer API
+key minted in the account page:
+
+```json
+{
+  "mcpServers": {
+    "hana": {
+      "url": "https://your-instance/api/mcp",
+      "headers": { "Authorization": "Bearer hrt.<your key>" }
+    }
+  }
+}
+```
+
+The key needs `mcp`, `decrypt`, and whichever `read:*` scopes you want
+the model to reach. Every data-bearing answer carries the safety note:
+figures derived from records are population-model estimates, not
+measurements, and never dosing advice.
 
 ## License
 
