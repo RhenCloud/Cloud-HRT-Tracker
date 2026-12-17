@@ -1,0 +1,175 @@
+{
+    "app": {
+        "name": "Hana Tracker",
+        "tagline": "激素记录与浓度曲线"
+    },
+    "nav": {
+        "home": "首页",
+        "history": "历史",
+        "curves": "曲线",
+        "plans": "方案",
+        "settings": "设置"
+    },
+    "dose": {
+        "add": "记录用药",
+        "route": "途径",
+        "routes": {
+            "injection": "注射",
+            "patchApply": "贴上贴片",
+            "patchRemove": "撕下贴片",
+            "gel": "凝胶",
+            "oral": "口服",
+            "sublingual": "舌下"
+        },
+        "ester": "药物",
+        "esters": {
+            "E2": "雌二醇",
+            "EB": "苯甲酸雌二醇",
+            "EV": "戊酸雌二醇",
+            "EC": "环戊丙酸雌二醇",
+            "EN": "庚酸雌二醇",
+            "EU": "十一酸雌二醇",
+            "CPA": "醋酸环丙孕酮",
+            "BICA": "比卡鲁胺"
+        },
+        "amount": "剂量",
+        "amountHint": "化合物的毫克数，不是雌二醇当量",
+        "time": "时间",
+        "now": "现在",
+        "save": "保存",
+        "saved": "已记录",
+        "weightAt": "当时体重",
+        "gel": {
+            "area": "涂抹面积 (cm²)",
+            "washAfter": "几小时后清洗",
+            "noWash": "不清洗",
+            "product": "凝胶产品",
+            "coapplied": "联用外用品",
+            "coappliedNone": "无",
+            "coappliedSunscreen": "防晒霜",
+            "coappliedMoisturizer": "润肤乳"
+        },
+        "patch": {
+            "releaseRate": "释放速率 (µg/天)",
+            "wearHours": "佩戴时长 (小时)"
+        },
+        "injection": {
+            "concentration": "浓度 (mg/mL)",
+            "vehicle": "剂型",
+            "vehicleOil": "油剂",
+            "vehicleAqueous": "水性微晶"
+        },
+        "sublingual": {
+            "theta": "吸收比例 θ",
+            "tier": "服用方式"
+        }
+    },
+    "lab": {
+        "add": "记录化验",
+        "value": "数值",
+        "unit": "单位",
+        "analyte": "检测项目",
+        "analytes": {
+            "e2": "雌二醇",
+            "testosterone": "睾酮",
+            "unknown": "其他/未知"
+        },
+        "monitoringOnly": "仅监测（不参与校准）"
+    },
+    "journal": {
+        "add": "写日记",
+        "placeholder": "今天感觉怎么样……",
+        "empty": "还没有日记"
+    },
+    "home": {
+        "currentLevel": "当前浓度",
+        "quickDose": "快捷记录",
+        "overdue": "已逾期",
+        "dueSoon": "即将到期",
+        "noPlan": "还没有用药方案",
+        "noRecords": "还没有记录——从第一剂开始",
+        "nextDose": "下一剂"
+    },
+    "history": {
+        "title": "历史",
+        "empty": "还没有记录",
+        "today": "今天",
+        "yesterday": "昨天"
+    },
+    "curves": {
+        "title": "浓度曲线",
+        "line": "折线",
+        "candles": "K线",
+        "current": "当前",
+        "estimator": "校准方式",
+        "estimators": {
+            "off": "关闭",
+            "mipd": "MIPD",
+            "hybrid-mipd": "混合 MIPD",
+            "ekf": "EKF",
+            "ou": "OU 过程"
+        },
+        "labs": "化验点",
+        "noData": "没有足够的记录来绘制曲线"
+    },
+    "plans": {
+        "title": "用药方案",
+        "add": "新建方案",
+        "empty": "还没有方案——建一个，首页才会提醒你",
+        "alias": "名称",
+        "aliasHint": "比如「补佳乐」「早上那针」",
+        "dose": "剂量",
+        "cadence": "频率",
+        "cadences": {
+            "times": "每天几次",
+            "hours": "每隔几小时",
+            "days": "每隔几天"
+        },
+        "firstDose": "首次时间",
+        "intervalHours": "间隔小时",
+        "everyDays": "间隔天数",
+        "doseTime": "第 {n} 剂时间",
+        "enabled": "启用",
+        "ignoreOnce": "忽略一次",
+        "status": {
+            "done": "已完成",
+            "due": "待服用",
+            "overdue": "已逾期",
+            "upcoming": "未到时间"
+        }
+    },
+    "settings": {
+        "title": "设置",
+        "language": "语言",
+        "theme": "主题",
+        "themes": {
+            "dark": "深色",
+            "light": "浅色",
+            "system": "跟随系统"
+        },
+        "weight": "体重 (kg)",
+        "weightHint": "浓度模拟按体重缩放",
+        "hrtMode": "HRT 模式",
+        "modes": {
+            "transfem": "女性化",
+            "transmasc": "男性化"
+        },
+        "calibration": "浓度校准",
+        "calibrationHistory": "校准范围",
+        "calibrationHistories": {
+            "live": "仅当前用药",
+            "all": "全部历史"
+        },
+        "timezone": "时区"
+    },
+    "common": {
+        "save": "保存",
+        "cancel": "取消",
+        "delete": "删除",
+        "edit": "编辑",
+        "confirm": "确认",
+        "back": "返回",
+        "loading": "加载中……",
+        "deleteConfirm": "确定删除？此操作不可撤销。"
+    }
+}

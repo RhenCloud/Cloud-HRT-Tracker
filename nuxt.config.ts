@@ -9,7 +9,26 @@
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   ssr: false,
-  modules: ['@nuxt/ui'],
+  modules: ['@nuxt/ui', '@nuxtjs/i18n'],
+
+  i18n: {
+    // No route prefixing: this is a personal SPA, not a multi-locale site —
+    // the language is a user preference stored locally, and URLs stay stable.
+    strategy: 'no_prefix',
+    defaultLocale: 'zh-CN',
+    locales: [
+      { code: 'zh-CN', name: '简体中文', file: 'zh-CN.json' },
+      { code: 'en', name: 'English', file: 'en.json' },
+    ],
+  },
+
+  colorMode: {
+    // Dark is the reference theme; class-based so the toggle is instant and
+    // independent of the OS once the user has chosen.
+    preference: 'dark',
+    fallback: 'dark',
+    classSuffix: '',
+  },
   css: ['~/assets/css/main.css'],
   devtools: { enabled: true },
   typescript: {

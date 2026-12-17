@@ -1,0 +1,175 @@
+{
+    "app": {
+        "name": "Hana Tracker",
+        "tagline": "Hormone logging and concentration curves"
+    },
+    "nav": {
+        "home": "Home",
+        "history": "History",
+        "curves": "Curves",
+        "plans": "Plans",
+        "settings": "Settings"
+    },
+    "dose": {
+        "add": "Log a dose",
+        "route": "Route",
+        "routes": {
+            "injection": "Injection",
+            "patchApply": "Apply patch",
+            "patchRemove": "Remove patch",
+            "gel": "Gel",
+            "oral": "Oral",
+            "sublingual": "Sublingual"
+        },
+        "ester": "Compound",
+        "esters": {
+            "E2": "Estradiol",
+            "EB": "Estradiol benzoate",
+            "EV": "Estradiol valerate",
+            "EC": "Estradiol cypionate",
+            "EN": "Estradiol enanthate",
+            "EU": "Estradiol undecylate",
+            "CPA": "Cyproterone acetate",
+            "BICA": "Bicalutamide"
+        },
+        "amount": "Dose",
+        "amountHint": "Milligrams of the compound, not estradiol-equivalent",
+        "time": "Time",
+        "now": "Now",
+        "save": "Save",
+        "saved": "Logged",
+        "weightAt": "Weight at the time",
+        "gel": {
+            "area": "Area (cm²)",
+            "washAfter": "Wash after (hours)",
+            "noWash": "No wash",
+            "product": "Gel product",
+            "coapplied": "Co-applied product",
+            "coappliedNone": "None",
+            "coappliedSunscreen": "Sunscreen",
+            "coappliedMoisturizer": "Moisturizer"
+        },
+        "patch": {
+            "releaseRate": "Release rate (µg/day)",
+            "wearHours": "Wear duration (hours)"
+        },
+        "injection": {
+            "concentration": "Concentration (mg/mL)",
+            "vehicle": "Formulation",
+            "vehicleOil": "Oil",
+            "vehicleAqueous": "Aqueous microcrystalline"
+        },
+        "sublingual": {
+            "theta": "Absorption fraction θ",
+            "tier": "Administration style"
+        }
+    },
+    "lab": {
+        "add": "Log a lab result",
+        "value": "Value",
+        "unit": "Unit",
+        "analyte": "Analyte",
+        "analytes": {
+            "e2": "Estradiol",
+            "testosterone": "Testosterone",
+            "unknown": "Other / unknown"
+        },
+        "monitoringOnly": "Monitoring only (never calibrates)"
+    },
+    "journal": {
+        "add": "Write a journal entry",
+        "placeholder": "How are you feeling today…",
+        "empty": "No journal entries yet"
+    },
+    "home": {
+        "currentLevel": "Current level",
+        "quickDose": "Quick log",
+        "overdue": "Overdue",
+        "dueSoon": "Due soon",
+        "noPlan": "No medication plan yet",
+        "noRecords": "Nothing recorded yet — start with the first dose",
+        "nextDose": "Next dose"
+    },
+    "history": {
+        "title": "History",
+        "empty": "Nothing recorded yet",
+        "today": "Today",
+        "yesterday": "Yesterday"
+    },
+    "curves": {
+        "title": "Concentration curves",
+        "line": "Line",
+        "candles": "Candles",
+        "current": "Now",
+        "estimator": "Calibration",
+        "estimators": {
+            "off": "Off",
+            "mipd": "MIPD",
+            "hybrid-mipd": "Hybrid MIPD",
+            "ekf": "EKF",
+            "ou": "OU process"
+        },
+        "labs": "Lab points",
+        "noData": "Not enough records to draw a curve"
+    },
+    "plans": {
+        "title": "Medication plans",
+        "add": "New plan",
+        "empty": "No plans yet — create one and the home page will remind you",
+        "alias": "Name",
+        "aliasHint": "e.g. “Progynova”, “the morning shot”",
+        "dose": "Dose",
+        "cadence": "Cadence",
+        "cadences": {
+            "times": "Times per day",
+            "hours": "Every N hours",
+            "days": "Every N days"
+        },
+        "firstDose": "First dose time",
+        "intervalHours": "Interval (hours)",
+        "everyDays": "Interval (days)",
+        "doseTime": "Dose {n} time",
+        "enabled": "Enabled",
+        "ignoreOnce": "Skip once",
+        "status": {
+            "done": "Done",
+            "due": "Due",
+            "overdue": "Overdue",
+            "upcoming": "Upcoming"
+        }
+    },
+    "settings": {
+        "title": "Settings",
+        "language": "Language",
+        "theme": "Theme",
+        "themes": {
+            "dark": "Dark",
+            "light": "Light",
+            "system": "System"
+        },
+        "weight": "Body weight (kg)",
+        "weightHint": "Concentration simulation scales by weight",
+        "hrtMode": "HRT mode",
+        "modes": {
+            "transfem": "Feminizing",
+            "transmasc": "Masculinizing"
+        },
+        "calibration": "Calibration",
+        "calibrationHistory": "Calibration scope",
+        "calibrationHistories": {
+            "live": "Current regimen only",
+            "all": "Full history"
+        },
+        "timezone": "Time zone"
+    },
+    "common": {
+        "save": "Save",
+        "cancel": "Cancel",
+        "delete": "Delete",
+        "edit": "Edit",
+        "confirm": "Confirm",
+        "back": "Back",
+        "loading": "Loading…",
+        "deleteConfirm": "Delete this? It cannot be undone."
+    }
+}
