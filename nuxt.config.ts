@@ -55,7 +55,7 @@ export default defineNuxtConfig({
   },
   app: {
     head: {
-      title: 'Hana Tracker',
+      title: '',
       meta: [
         { name: 'description', content: 'HRT logging, concentration curves and reminders.' },
         { name: 'theme-color', content: '#0c0a09' },

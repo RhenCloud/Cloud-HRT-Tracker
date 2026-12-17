@@ -1,0 +1,6 @@
+{
+  "i18n-ally.localesPaths": [
+    "legacy/src/i18n",
+    "legacy/src/i18n/langs"
+  ]
+}
