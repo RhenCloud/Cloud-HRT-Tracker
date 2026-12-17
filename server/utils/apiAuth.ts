@@ -22,10 +22,12 @@ import { parseApiKey, apiKeyAuthHash, kekFromEncHalf, unwrapDek } from './keyCry
 
 export type Scope =
     | 'read:doses' | 'read:labs' | 'read:curves' | 'read:plans' | 'read:settings'
+    | 'read:journals'
     | 'write:records' | 'decrypt' | 'mcp' | 'export' | 'share:manage';
 
 export const ALL_SCOPES: readonly Scope[] = [
     'read:doses', 'read:labs', 'read:curves', 'read:plans', 'read:settings',
+    'read:journals',
     'write:records', 'decrypt', 'mcp', 'export', 'share:manage',
 ];
 

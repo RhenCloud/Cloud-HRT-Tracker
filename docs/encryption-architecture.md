@@ -51,7 +51,7 @@ api_keys 表: (id, user_id, name, key_prefix[前10字符供辨认], auth_hash,
 ## scope 模型
 
 ```
-read:doses read:labs read:curves read:plans read:settings
+read:doses read:labs read:curves read:plans read:settings read:journals
 write:records decrypt mcp export share:manage
 ```
 
