@@ -16,8 +16,8 @@ import { convertToPgMl, labAnalyte, isMonitoringOnlyLab } from '../domain/logic'
 
 const props = defineProps<{
     /** Sampled curve points, sorted by time. */
-    points: CurvePoint[];
-    labs: LabRecord[];
+    points: readonly CurvePoint[];
+    labs: readonly LabRecord[];
     mode: 'line' | 'candle';
     candleIntervalH: number;
     tz: string;

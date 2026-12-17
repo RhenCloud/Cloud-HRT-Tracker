@@ -30,7 +30,7 @@ export interface CurvePoint {
  * when the interval divides a day evenly; otherwise to the epoch — sub-hour
  * alignment matters less than consistency.
  */
-export function aggregateCandles(points: CurvePoint[], intervalH: number, tz: string): Candle[] {
+export function aggregateCandles(points: readonly CurvePoint[], intervalH: number, tz: string): Candle[] {
     if (points.length === 0) return [];
     const intervalMs = intervalH * 3600000;
 
