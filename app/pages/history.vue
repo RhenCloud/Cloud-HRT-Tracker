@@ -1,0 +1,127 @@
+<script setup lang="ts">
+/**
+ * The history timeline: every record the user owns, newest first, grouped by
+ * local day. The grouping is display-only — the store's ordering is already
+ * correct — and deletion is one tap behind a confirm, because the timeline is
+ * where mistakes get noticed and the fix must not be buried.
+ */
+import type { DoseRecord, HanaRecord } from '../domain/records';
+
+const { t, locale } = useI18n();
+const { doses, labs, journals, settings, remove } = useRecords();
+
+const tz = computed(() => settings.value.timezone);
+
+interface TimelineRow {
+    record: HanaRecord;
+    kind: 'dose' | 'lab' | 'journal';
+}
+
+const rows = computed<TimelineRow[]>(() => {
+    const all: TimelineRow[] = [
+        ...doses.value.map((r) => ({ record: r as HanaRecord, kind: 'dose' as const })),
+        ...labs.value.map((r) => ({ record: r as HanaRecord, kind: 'lab' as const })),
+        ...journals.value.map((r) => ({ record: r as HanaRecord, kind: 'journal' as const })),
+    ];
+    return all.sort((a, b) => b.record.takenAt - a.record.takenAt);
+});
+
+interface DayGroup {
+    key: string;
+    label: string;
+    rows: TimelineRow[];
+}
+
+const groups = computed<DayGroup[]>(() => {
+    const fmt = new Intl.DateTimeFormat(locale.value, {
+        timeZone: tz.value, year: 'numeric', month: 'long', day: 'numeric', weekday: 'short',
+    });
+    const keyFmt = new Intl.DateTimeFormat('en-CA', { timeZone: tz.value, year: 'numeric', month: '2-digit', day: '2-digit' });
+    const byDay = new Map<string, DayGroup>();
+    for (const row of rows.value) {
+        const ms = row.record.takenAt * 3600000;
+        const key = keyFmt.format(new Date(ms));
+        let group = byDay.get(key);
+        if (!group) {
+            group = { key, label: fmt.format(new Date(ms)), rows: [] };
+            byDay.set(key, group);
+        }
+        group.rows.push(row);
+    }
+    return [...byDay.values()];
+});
+
+function timeOf(record: HanaRecord): string {
+    return new Intl.DateTimeFormat(locale.value, {
+        timeZone: tz.value, hour: '2-digit', minute: '2-digit',
+    }).format(new Date(record.takenAt * 3600000));
+}
+
+function describe(row: TimelineRow): string {
+    if (row.kind === 'dose') {
+        const p = (row.record as DoseRecord).payload;
+        return `${t(`dose.esters.${p.ester}`)} ${p.doseMG} mg · ${t(`dose.routes.${p.route}`)}`;
+    }
+    if (row.kind === 'lab') {
+        const p = row.record.payload as { concValue: number; unit: string; analyte: string };
+        return `${t(`lab.analytes.${p.analyte}`)} ${p.concValue} ${p.unit}`;
+    }
+    const p = row.record.payload as { note: string };
+    return p.note.length > 80 ? p.note.slice(0, 80) + '…' : p.note;
+}
+
+const iconFor = (kind: TimelineRow['kind']): string =>
+    kind === 'dose' ? 'i-lucide-syringe' : kind === 'lab' ? 'i-lucide-flask-conical' : 'i-lucide-pen-line';
+
+const confirmDelete = ref<string | null>(null);
+
+async function doDelete(id: string): Promise<void> {
+    await remove(id);
+    confirmDelete.value = null;
+}
+</script>
+
+<template>
+    <div class="flex flex-col gap-6">
+        <h1 class="text-xl font-semibold">{{ t('history.title') }}</h1>
+
+        <p v-if="rows.length === 0" class="text-sm text-hana-soft">{{ t('history.empty') }}</p>
+
+        <section v-for="group in groups" :key="group.key">
+            <h2 class="mb-2 text-sm font-medium text-hana-soft">{{ group.label }}</h2>
+            <div class="flex flex-col gap-1">
+                <div
+                    v-for="row in group.rows"
+                    :key="row.record.id"
+                    class="flex items-center gap-3 rounded-hana-card border border-hana-soft bg-hana-low px-4 py-3"
+                >
+                    <UIcon :name="iconFor(row.kind)" class="size-4 shrink-0 text-hana-soft" />
+                    <div class="min-w-0 flex-1">
+                        <p class="truncate text-sm">{{ describe(row) }}</p>
+                        <p class="text-xs text-hana-soft">{{ timeOf(row.record) }}</p>
+                    </div>
+                    <UButton
+                        icon="i-lucide-trash-2"
+                        size="xs"
+                        variant="ghost"
+                        color="neutral"
+                        :aria-label="t('common.delete')"
+                        @click="confirmDelete = row.record.id"
+                    />
+                </div>
+            </div>
+        </section>
+
+        <UModal :open="confirmDelete !== null" :title="t('common.delete')" @update:open="(v: boolean) => !v && (confirmDelete = null)">
+            <template #body>
+                <p class="text-sm text-hana-soft">{{ t('common.deleteConfirm') }}</p>
+            </template>
+            <template #footer>
+                <div class="flex justify-end gap-2">
+                    <UButton variant="ghost" color="neutral" @click="confirmDelete = null">{{ t('common.cancel') }}</UButton>
+                    <UButton color="error" @click="confirmDelete && doDelete(confirmDelete)">{{ t('common.delete') }}</UButton>
+                </div>
+            </template>
+        </UModal>
+    </div>
+</template>

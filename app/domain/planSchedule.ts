@@ -19,6 +19,14 @@
 
 import type { PlanPayload, PlanTime } from './records';
 
+// Vue's readonly() wrapper deepens into arrays, so payloads crossing the
+// reactive boundary arrive with readonly array fields. The scheduler never
+// mutates its inputs — the type says what the code actually does.
+type SchedulablePlan = Omit<PlanPayload, 'doseTimes' | 'ignoredDue'> & {
+    doseTimes?: readonly PlanTime[];
+    ignoredDue?: readonly number[];
+};
+
 function wallClockToEpoch(tz: string, year: number, month: number, day: number, hour: number, minute: number): number {
     // Iterate the offset twice: the first guess pins the date's offset closely
     // enough that the second pass lands on the exact instant, including across
@@ -57,7 +65,7 @@ function parseCalendarDate(date: string): { year: number; month: number; day: nu
 }
 
 /** All wall-clock times of one local day this plan fires at ('times' mode). */
-function timesOfDay(plan: PlanPayload): PlanTime[] {
+function timesOfDay(plan: SchedulablePlan): PlanTime[] {
     const first: PlanTime = { hour: plan.firstHour, minute: plan.firstMinute };
     return [first, ...(plan.doseTimes ?? [])];
 }
@@ -66,7 +74,7 @@ function timesOfDay(plan: PlanPayload): PlanTime[] {
  * Due instants in a window. The window is bounded so the enumeration cost is
  * bounded: callers pass a day-scale horizon, never an open range.
  */
-export function dueInstantsIn(plan: PlanPayload, tz: string, fromMs: number, toMs: number): number[] {
+export function dueInstantsIn(plan: SchedulablePlan, tz: string, fromMs: number, toMs: number): number[] {
     const out: number[] = [];
     if (!plan.enabled || toMs <= fromMs) return out;
 
@@ -148,7 +156,7 @@ export const DUE_GRACE_MS = 3600000;
  * instants are skipped entirely — a forgiven dose is neither missed nor due.
  */
 export function planStatus(
-    plan: PlanPayload & { id: string },
+    plan: SchedulablePlan & { id: string },
     tz: string,
     doseTimesMs: number[],
     nowMs: number,

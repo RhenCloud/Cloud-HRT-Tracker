@@ -1,8 +1,159 @@
+<script setup lang="ts">
+/**
+ * The home page: what your level is doing right now, what the plans want
+ * next, and the fastest path to logging a dose. It answers three questions
+ * in one glance — am I in range, what do I owe, and how do I record — and
+ * everything else is a link elsewhere.
+ */
+import { planStatus, type PlanStatus } from '../domain/planSchedule';
+import { makeRecord } from '../domain/records';
+
+const { t } = useI18n();
+const { doses, plans, templates, settings, addDose } = useRecords();
+const { currentE2 } = useSimulation();
+
+const doseFormOpen = ref(false);
+const labFormOpen = ref(false);
+const journalFormOpen = ref(false);
+
+// A ticking clock so due/overdue states update without a reload. 30s is fine-
+// grained enough for a human glance and cheap enough to run forever.
+const nowMs = ref(Date.now());
+let clock: ReturnType<typeof setInterval> | null = null;
+onMounted(() => {
+    clock = setInterval(() => { nowMs.value = Date.now(); }, 30000);
+});
+onUnmounted(() => {
+    if (clock) clearInterval(clock);
+});
+
+const tz = computed(() => settings.value.timezone);
+
+/** Plan statuses, most urgent first: overdue, then due, then upcoming. */
+const statuses = computed<PlanStatus[]>(() => {
+    const out: PlanStatus[] = [];
+    for (const plan of plans.value) {
+        // A dose counts toward a plan when the ester matches, and the route
+        // when the plan pins one — the same identity rule the legacy app used,
+        // so a CPA tablet never satisfies the EV injection plan.
+        const relevant = doses.value
+            .filter((d) =>
+                d.payload.ester === plan.payload.ester
+                && (!plan.payload.route || d.payload.route === plan.payload.route))
+            .map((d) => d.payload.timeH * 3600000);
+        const status = planStatus({ id: plan.id, ...plan.payload }, tz.value, relevant, nowMs.value);
+        if (status) out.push(status);
+    }
+    const rank = { overdue: 0, due: 1, upcoming: 2, done: 3 } as const;
+    return out.sort((a, b) => rank[a.status] - rank[b.status] || a.instant - b.instant);
+});
+
+const statusPlan = (planId: string) => plans.value.find((p) => p.id === planId);
+
+function formatInstant(ms: number): string {
+    return new Intl.DateTimeFormat(undefined, {
+        hour: '2-digit', minute: '2-digit', timeZone: tz.value,
+        month: 'short', day: 'numeric',
+    }).format(new Date(ms));
+}
+
+async function quickDose(templateId: string): Promise<void> {
+    const template = templates.value.find((x) => x.id === templateId);
+    if (!template) return;
+    const timeH = Date.now() / 3600000;
+    await addDose({
+        route: template.payload.route,
+        timeH,
+        doseMG: template.payload.doseMG,
+        ester: template.payload.ester,
+        weightKG: settings.value.bodyWeightKG,
+        extras: { ...template.payload.extras },
+    });
+}
+
+const levelDisplay = computed(() => {
+    const v = currentE2.value;
+    if (v === null) return null;
+    return v >= 100 ? Math.round(v).toString() : v.toFixed(1);
+});
+</script>
+
 <template>
-  <div class="flex min-h-screen items-center justify-center">
-    <div class="text-center">
-      <h1 class="text-4xl font-bold tracking-tight">Hana Tracker</h1>
-      <p class="mt-2 text-[var(--ui-text-muted)]">花开有时 — scaffold check</p>
+    <div class="flex flex-col gap-6">
+        <div class="flex items-baseline justify-between">
+            <h1 class="text-xl font-semibold">{{ t('nav.home') }}</h1>
+        </div>
+
+        <!-- Current level: the one number the whole app exists to answer. -->
+        <section class="rounded-hana-card border border-hana-soft bg-hana-low p-5">
+            <p class="text-sm text-hana-soft">{{ t('home.currentLevel') }}</p>
+            <p v-if="levelDisplay !== null" class="mt-1 text-4xl font-semibold tabular-nums">
+                {{ levelDisplay }}
+                <span class="text-base font-normal text-hana-soft">pg/mL</span>
+            </p>
+            <p v-else class="mt-1 text-sm text-hana-soft">{{ t('home.noRecords') }}</p>
+        </section>
+
+        <!-- Plan obligations. -->
+        <section v-if="statuses.length > 0" class="flex flex-col gap-2">
+            <div
+                v-for="s in statuses"
+                :key="s.planId"
+                class="flex items-center justify-between rounded-hana-card border p-4"
+                :class="{
+                    'border-hana-line bg-hana-high': s.status === 'overdue',
+                    'border-hana-soft bg-hana-low': s.status !== 'overdue',
+                }"
+            >
+                <div>
+                    <p class="font-medium">
+                        {{ statusPlan(s.planId)?.payload.alias || statusPlan(s.planId)?.payload.dose }}
+                    </p>
+                    <p class="text-sm text-hana-soft">
+                        {{ formatInstant(s.instant) }}
+                    </p>
+                </div>
+                <UBadge
+                    :color="s.status === 'overdue' ? 'error' : s.status === 'due' ? 'warning' : 'neutral'"
+                    variant="subtle"
+                >
+                    {{ t(`plans.status.${s.status}`) }}
+                </UBadge>
+            </div>
+        </section>
+        <section v-else-if="plans.length === 0" class="rounded-hana-card border border-hana-soft bg-hana-low p-4 text-sm text-hana-soft">
+            {{ t('home.noPlan') }}
+        </section>
+
+        <!-- Quick templates: one tap repeats a usual dose. -->
+        <section v-if="templates.length > 0">
+            <h2 class="mb-2 text-sm font-medium text-hana-soft">{{ t('home.quickDose') }}</h2>
+            <div class="flex flex-wrap gap-2">
+                <UButton
+                    v-for="tpl in templates"
+                    :key="tpl.id"
+                    variant="soft"
+                    color="neutral"
+                    @click="quickDose(tpl.id)"
+                >
+                    {{ tpl.payload.name }}
+                </UButton>
+            </div>
+        </section>
+
+        <!-- Entry points. -->
+        <div class="flex flex-wrap gap-2">
+            <UButton icon="i-lucide-plus" @click="doseFormOpen = true">{{ t('dose.add') }}</UButton>
+            <UButton variant="soft" color="neutral" icon="i-lucide-flask-conical" @click="labFormOpen = true">
+                {{ t('lab.add') }}
+            </UButton>
+            <UButton variant="soft" color="neutral" icon="i-lucide-pen-line" @click="journalFormOpen = true">
+                {{ t('journal.add') }}
+            </UButton>
+        </div>
+
+        <DoseForm :open="doseFormOpen" @close="doseFormOpen = false" />
+        <LabForm :open="labFormOpen" @close="labFormOpen = false" />
+        <JournalForm :open="journalFormOpen" @close="journalFormOpen = false" />
     </div>
-  </div>
 </template>
