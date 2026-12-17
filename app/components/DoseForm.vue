@@ -130,7 +130,7 @@ async function save(): Promise<void> {
                         :key="r"
                         type="button"
                         class="rounded-full px-3 py-1.5 text-sm transition-colors"
-                        :class="route === r ? 'bg-hana-high text-hana-ink' : 'text-hana-soft'"
+                        :class="route === r ? 'bg-primary/20 text-primary font-medium' : 'text-hana-soft hover:text-hana-ink'"
                         @click="route = r"
                     >
                         {{ t(`dose.routes.${r}`) }}

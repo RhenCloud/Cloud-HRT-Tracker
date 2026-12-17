@@ -115,7 +115,10 @@
     "noData": "没有足够的记录来绘制曲线",
     "calibrated": "校准已应用——曲线按你的化验值调整",
     "uncalibrated": "还没有可用于校准的化验——显示的是人群模型曲线",
-    "empty": "还没有可绘制的数据"
+    "empty": "还没有可绘制的数据",
+    "viewMode": "视图模式",
+    "candleInterval": "蜡烛图间隔",
+    "calibration": "校准方式"
   },
   "plans": {
     "title": "用药方案",
@@ -175,7 +178,7 @@
     "appearance": "外观",
     "body": "身体参数",
     "privacy": "隐私",
-    "privacyText": "你的记录只存在这台设备的浏览器里。当前版本没有账号系统；后续的云同步会在传输前加密，但服务器运营方在技术上有能力解密——这不是端到端加密。详细说明见 README。"
+    "privacyText": "你的记录只存在这台设备的浏览器里。云同步是可选的，传输前加密，服务器存的是密文。创建带 decrypt 权限的 API 密钥后，持有该密钥的客户端可以解密——撤销密钥即销毁其解密路径。详细说明见 docs/encryption-architecture.md。"
   },
   "common": {
     "save": "保存",

@@ -66,12 +66,17 @@ const points = computed<CurvePoint[]>(() => {
         <div class="flex flex-wrap items-center justify-between gap-3">
             <h1 class="text-xl font-semibold">{{ t('curves.title') }}</h1>
             <div class="flex items-center gap-2">
+                <!-- aria-labels, not visible labels: three selects in a row
+                     would be a wall of text, but an unlabeled control whose
+                     value reads '关闭' is meaningless to a screen reader and
+                     cryptic to everyone else. -->
                 <USelect
                     v-model="mode"
                     :items="viewOptions"
                     value-key="value"
                     class="w-28"
                     size="sm"
+                    :aria-label="t('curves.viewMode')"
                 />
                 <USelect
                     v-if="mode === 'candle'"
@@ -80,6 +85,7 @@ const points = computed<CurvePoint[]>(() => {
                     value-key="value"
                     class="w-20"
                     size="sm"
+                    :aria-label="t('curves.candleInterval')"
                 />
                 <USelect
                     v-model="calibration"
@@ -87,6 +93,7 @@ const points = computed<CurvePoint[]>(() => {
                     value-key="value"
                     class="w-36"
                     size="sm"
+                    :aria-label="t('curves.calibration')"
                 />
             </div>
         </div>

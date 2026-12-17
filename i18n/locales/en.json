@@ -115,7 +115,10 @@
     "noData": "Not enough records to draw a curve",
     "calibrated": "Calibration applied — the curve is adjusted to your lab values",
     "uncalibrated": "No labs to calibrate against yet — showing the population model",
-    "empty": "Nothing to draw yet"
+    "empty": "Nothing to draw yet",
+    "viewMode": "View mode",
+    "candleInterval": "Candle interval",
+    "calibration": "Calibration"
   },
   "plans": {
     "title": "Medication plans",
@@ -175,7 +178,7 @@
     "appearance": "Appearance",
     "body": "Body",
     "privacy": "Privacy",
-    "privacyText": "Your records live only in this device's browser. This version has no account system; cloud sync will encrypt before transit, but the server operator can technically decrypt — this is not end-to-end encryption. See the README for details."
+    "privacyText": "Your records live only in this device's browser. Cloud sync is optional and encrypted before transmission — the server stores ciphertext. An API key minted with the decrypt scope can read your data; revoking it destroys its decryption path. See docs/encryption-architecture.md."
   },
   "common": {
     "save": "Save",
