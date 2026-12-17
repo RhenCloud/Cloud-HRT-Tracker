@@ -24,7 +24,7 @@ const editing = ref<PlanRecord | null>(null);
 // --- form state ---
 const alias = ref('');
 const ester = ref<Ester>(Ester.EV);
-const route = ref<Route | ''>('');
+const route = ref<Route | 'any'>('any');
 const doseText = ref('');
 const mode = ref<'times' | 'hours' | 'days'>('times');
 const firstHour = ref(9);
@@ -41,7 +41,7 @@ const esterOptions = [
 ].map((e) => ({ value: e, label: t(`dose.esters.${e}`) }));
 
 const routeOptions = [
-    { value: '', label: t('plans.anyRoute') },
+    { value: 'any', label: t('plans.anyRoute') },
     ...[Route.injection, Route.gel, Route.patchApply, Route.oral, Route.sublingual]
         .map((r) => ({ value: r as string, label: t(`dose.routes.${r}`) })),
 ];
@@ -56,7 +56,7 @@ function openCreate(): void {
     editing.value = null;
     alias.value = '';
     ester.value = Ester.EV;
-    route.value = '';
+    route.value = 'any';
     doseText.value = '';
     mode.value = 'times';
     firstHour.value = 9;
@@ -74,7 +74,7 @@ function openEdit(plan: PlanRecord): void {
     const p = plan.payload;
     alias.value = p.alias ?? '';
     ester.value = p.ester;
-    route.value = p.route ?? '';
+    route.value = p.route ?? 'any';
     doseText.value = p.dose;
     mode.value = p.mode;
     firstHour.value = p.firstHour;
@@ -108,7 +108,7 @@ async function save(): Promise<void> {
             .filter((x): x is { hour: number; minute: number } => x !== null);
         const payload: PlanPayload = {
             ester: ester.value,
-            ...(route.value ? { route: route.value } : {}),
+            ...(route.value !== 'any' ? { route: route.value } : {}),
             ...(alias.value.trim() ? { alias: alias.value.trim() } : {}),
             dose: doseText.value.trim(),
             mode: mode.value,

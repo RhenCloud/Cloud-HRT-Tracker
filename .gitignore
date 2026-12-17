@@ -16,3 +16,7 @@ dist
 .env
 .vitest
 wrangler.toml
+
+# Browser smoke-test artifacts
+.playwright-mcp/
+/*.png
