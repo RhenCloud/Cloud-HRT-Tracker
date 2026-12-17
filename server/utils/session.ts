@@ -84,19 +84,19 @@ export async function destroySession(event: H3Event): Promise<void> {
  */
 export async function requireUser(event: H3Event): Promise<UserRow> {
     const token = getCookie(event, SESSION_COOKIE);
-    if (!token) throw createError({ statusCode: 401, statusMessage: 'not signed in' });
+    if (!token) throw createError({ statusCode: 401, message: 'not signed in' });
     const db = await useDb(event);
     const session = await db
         .prepare('SELECT id, user_id, expires_at FROM sessions WHERE token_hash = ?')
         .get<SessionRow>(await hashToken(token));
     const now = nowHours();
     if (!session || (session.expires_at !== null && session.expires_at < now)) {
-        throw createError({ statusCode: 401, statusMessage: 'session expired' });
+        throw createError({ statusCode: 401, message: 'session expired' });
     }
     const user = await db
         .prepare('SELECT * FROM users WHERE id = ?')
         .get<UserRow>(session.user_id);
-    if (!user) throw createError({ statusCode: 401, statusMessage: 'account gone' });
+    if (!user) throw createError({ statusCode: 401, message: 'account gone' });
     // Sliding renewal, best-effort: a failed timestamp write must never cost
     // the request itself.
     db.prepare('UPDATE sessions SET last_seen_at = ? WHERE id = ?').run(now, session.id).catch(() => {});

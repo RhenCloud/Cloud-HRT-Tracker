@@ -55,7 +55,7 @@ export async function hitRateLimit(
         .prepare('SELECT count FROM rate_limits WHERE bucket = ? AND key = ?')
         .get<{ count: number }>(bucket, key);
     if (row && row.count > rule.limit) {
-        throw createError({ statusCode: 429, statusMessage: 'too many attempts — try again later' });
+        throw createError({ statusCode: 429, message: 'too many attempts — try again later' });
     }
 }
 

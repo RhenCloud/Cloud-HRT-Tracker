@@ -28,7 +28,7 @@ export default defineEventHandler(async (event) => {
     const username = body.username?.trim() ?? '';
     const password = body.password ?? '';
     if (!username || !password) {
-        throw createError({ statusCode: 400, statusMessage: 'username and password required' });
+        throw createError({ statusCode: 400, message: 'username and password required' });
     }
     await hitRateLimit(event, 'login', `${clientKey(event)}:${username}`, { windowHours: 1, limit: 10 });
 
@@ -36,7 +36,7 @@ export default defineEventHandler(async (event) => {
     const user = await db.prepare('SELECT * FROM users WHERE username = ?').get<UserRow>(username);
     const ok = await verifyPassword(password, user?.password_hash);
     if (!user || !ok) {
-        throw createError({ statusCode: 401, statusMessage: 'invalid username or password' });
+        throw createError({ statusCode: 401, message: 'invalid username or password' });
     }
 
     await createSession(event, user.id);

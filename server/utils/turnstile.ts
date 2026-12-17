@@ -44,7 +44,7 @@ export async function verifyTurnstile(
 ): Promise<void> {
     const config = turnstileConfig(event);
     if (!config) return; // unconfigured: the gate does not exist, by design
-    const denied = createError({ statusCode: 403, statusMessage: 'verification failed' });
+    const denied = createError({ statusCode: 403, message: 'verification failed' });
     if (!token) throw denied;
 
     interface SiteverifyResponse {

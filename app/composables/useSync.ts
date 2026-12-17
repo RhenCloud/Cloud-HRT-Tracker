@@ -48,18 +48,25 @@ const lastSyncedAt = ref<number | null>(null);
 const undecryptable = ref(0);
 const bootstrapped = ref(false);
 
-/** The data key, module-memory only. Null when locked or signed out. */
-let dek: string | null = null;
+/**
+ * The data key, module-memory only — but a shallowRef rather than a plain
+ * binding, because `locked` is computed from it and a computed over a
+ * non-reactive source evaluates once and caches forever. The key itself is
+ * opaque to reactivity either way; what needs to be reactive is its
+ * presence. (The unlock form staying visible after a successful unlock was
+ * exactly this bug, caught by the browser walkthrough.)
+ */
+const dekRef = shallowRef<string | null>(null);
 
 async function encryptRecord(record: HanaRecord): Promise<string> {
-    if (!dek) throw new Error('sync without a key — the account is locked');
+    if (!dekRef.value) throw new Error('sync without a key — the account is locked');
     const plaintext = JSON.stringify({ takenAt: record.takenAt, payload: record.payload });
-    const bundle = await encryptCloudPayload(plaintext, dek);
+    const bundle = await encryptCloudPayload(plaintext, dekRef.value!);
     return JSON.stringify(bundle);
 }
 
 async function decryptRecord(ciphertext: string): Promise<{ takenAt: number; payload: unknown } | null> {
-    if (!dek) return null;
+    if (!dekRef.value) return null;
     let bundle: unknown;
     try {
         bundle = JSON.parse(ciphertext);
@@ -67,7 +74,7 @@ async function decryptRecord(ciphertext: string): Promise<{ takenAt: number; pay
         return null;
     }
     if (!isCloudEncrypted(bundle)) return null;
-    const plaintext = await decryptCloudPayload(bundle, dek);
+    const plaintext = await decryptCloudPayload(bundle, dekRef.value);
     if (plaintext === null) return null;
     try {
         return JSON.parse(plaintext) as { takenAt: number; payload: unknown };
@@ -87,7 +94,7 @@ async function unlockWithPassword(password: string, userId: string, wrappedDekJs
     }
     const unwrapped = await decryptCloudPayload(bundle, kek);
     if (unwrapped === null) return false;
-    dek = unwrapped;
+    dekRef.value = unwrapped;
     return true;
 }
 
@@ -110,7 +117,7 @@ export function useSync() {
             body: { username, password, displayName, wrappedDek, userId },
         });
         user.value = { id: userId, username, displayName: displayName ?? null };
-        dek = freshDek;
+        dekRef.value = freshDek;
         status.value = 'idle';
     }
 
@@ -136,7 +143,7 @@ export function useSync() {
     async function logout(): Promise<void> {
         await $fetch('/api/auth/logout', { method: 'POST' }).catch(() => undefined);
         user.value = null;
-        dek = null;
+        dekRef.value = null;
         status.value = 'offline';
         // Local records stay: signing out is not deleting, and the person who
         // signs back in expects their history intact. The wipe, when wanted,
@@ -151,7 +158,7 @@ export function useSync() {
             const res = await $fetch<{ id: string; username: string; displayName: string | null }>('/api/auth/me');
             user.value = { id: res.id, username: res.username, displayName: res.displayName };
             // Signed in but locked: records sync only after the user unlocks.
-            status.value = dek ? 'idle' : 'offline';
+            status.value = dekRef.value ? 'idle' : 'offline';
         } catch {
             user.value = null;
             status.value = 'offline';
@@ -172,7 +179,7 @@ export function useSync() {
     }
 
     async function push(): Promise<number> {
-        if (!dek || !user.value) return 0;
+        if (!dekRef.value || !user.value) return 0;
         const entries = await syncBookkeeping.outboxEntries();
         if (entries.size === 0) return 0;
 
@@ -215,7 +222,7 @@ export function useSync() {
     }
 
     async function pull(): Promise<number> {
-        if (!dek || !user.value) return 0;
+        if (!dekRef.value || !user.value) return 0;
         let since = (await syncBookkeeping.getMeta<number>('serverVersion')) ?? 0;
         let applied = 0;
         for (;;) {
@@ -259,7 +266,7 @@ export function useSync() {
 
     /** Push then pull, serialized — concurrent syncs would race the outbox. */
     async function syncNow(): Promise<void> {
-        if (!dek || !user.value) return;
+        if (!dekRef.value || !user.value) return;
         if (inFlight) return inFlight;
         status.value = 'syncing';
         lastError.value = null;
@@ -306,7 +313,7 @@ export function useSync() {
         lastError: readonly(lastError),
         lastSyncedAt: readonly(lastSyncedAt),
         undecryptable: readonly(undecryptable),
-        locked: computed(() => user.value !== null && dek === null),
+        locked: computed(() => user.value !== null && dekRef.value === null),
         register, login, logout, bootstrap, unlock, syncNow, pushSettings,
     };
 }

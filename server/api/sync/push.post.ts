@@ -51,21 +51,21 @@ export default defineEventHandler(async (event) => {
         return { accepted: 0, version: null };
     }
     if (changes.length > MAX_CHANGES) {
-        throw createError({ statusCode: 400, statusMessage: `at most ${MAX_CHANGES} changes per push` });
+        throw createError({ statusCode: 400, message: `at most ${MAX_CHANGES} changes per push` });
     }
     for (const change of changes) {
         if (!change || typeof change.id !== 'string' || change.id.length === 0 || change.id.length > 128) {
-            throw createError({ statusCode: 400, statusMessage: 'every change needs a bounded string id' });
+            throw createError({ statusCode: 400, message: 'every change needs a bounded string id' });
         }
         if (typeof change.updatedAt !== 'number' || !Number.isFinite(change.updatedAt)) {
-            throw createError({ statusCode: 400, statusMessage: 'every change needs its own updatedAt' });
+            throw createError({ statusCode: 400, message: 'every change needs its own updatedAt' });
         }
         if (!change.deleted) {
             if (typeof change.payload !== 'string' || change.payload.length > MAX_PAYLOAD_CHARS) {
-                throw createError({ statusCode: 400, statusMessage: 'upserts need a bounded string payload' });
+                throw createError({ statusCode: 400, message: 'upserts need a bounded string payload' });
             }
             if (typeof change.takenAt !== 'number' || !Number.isFinite(change.takenAt)) {
-                throw createError({ statusCode: 400, statusMessage: 'upserts need takenAt' });
+                throw createError({ statusCode: 400, message: 'upserts need takenAt' });
             }
         }
     }
@@ -76,7 +76,7 @@ export default defineEventHandler(async (event) => {
     const bumped = await db
         .prepare('UPDATE users SET sync_version = sync_version + 1 WHERE id = ?')
         .run(user.id);
-    if (bumped.changes !== 1) throw createError({ statusCode: 500, statusMessage: 'sync version bump failed' });
+    if (bumped.changes !== 1) throw createError({ statusCode: 500, message: 'sync version bump failed' });
     const versionRow = await db.prepare('SELECT sync_version FROM users WHERE id = ?').get<{ sync_version: number }>(user.id);
     const version = versionRow!.sync_version; // SAFETY: the UPDATE above just matched this row — it exists.
 

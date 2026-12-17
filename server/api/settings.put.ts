@@ -25,24 +25,24 @@ export default defineEventHandler(async (event) => {
     const user = await requireUser(event);
     const body = await readBody<SettingsBody>(event);
     if (body.hrtMode !== undefined && !['transfem', 'transmasc'].includes(body.hrtMode)) {
-        throw createError({ statusCode: 400, statusMessage: 'invalid hrtMode' });
+        throw createError({ statusCode: 400, message: 'invalid hrtMode' });
     }
     if (body.calibrationMethod !== undefined && !['off', 'ekf', 'ou_kalman', 'mipd'].includes(body.calibrationMethod)) {
-        throw createError({ statusCode: 400, statusMessage: 'invalid calibrationMethod' });
+        throw createError({ statusCode: 400, message: 'invalid calibrationMethod' });
     }
     if (body.calibrationHistory !== undefined && !['forward', 'retrospective'].includes(body.calibrationHistory)) {
-        throw createError({ statusCode: 400, statusMessage: 'invalid calibrationHistory' });
+        throw createError({ statusCode: 400, message: 'invalid calibrationHistory' });
     }
     if (body.bodyWeightKg !== undefined && body.bodyWeightKg !== null
         && (!Number.isFinite(body.bodyWeightKg) || body.bodyWeightKg <= 0 || body.bodyWeightKg > 500)) {
-        throw createError({ statusCode: 400, statusMessage: 'implausible weight' });
+        throw createError({ statusCode: 400, message: 'implausible weight' });
     }
 
     const db = await useDb(event);
     const current = await db
         .prepare('SELECT * FROM user_settings WHERE user_id = ?')
         .get<Record<string, unknown>>(user.id);
-    if (!current) throw createError({ statusCode: 500, statusMessage: 'settings row missing' });
+    if (!current) throw createError({ statusCode: 500, message: 'settings row missing' });
 
     const now = nowHours();
     await db

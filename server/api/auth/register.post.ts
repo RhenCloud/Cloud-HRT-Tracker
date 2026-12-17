@@ -46,16 +46,16 @@ export default defineEventHandler(async (event) => {
     const username = body.username?.trim() ?? '';
     const password = body.password ?? '';
     if (!USERNAME_RE.test(username)) {
-        throw createError({ statusCode: 400, statusMessage: 'username must be 1–64 letters, digits, dot, dash or underscore' });
+        throw createError({ statusCode: 400, message: 'username must be 1–64 letters, digits, dot, dash or underscore' });
     }
     if (password.length < 8) {
-        throw createError({ statusCode: 400, statusMessage: 'password must be at least 8 characters' });
+        throw createError({ statusCode: 400, message: 'password must be at least 8 characters' });
     }
     if (!body.wrappedDek) {
-        throw createError({ statusCode: 400, statusMessage: 'missing wrapped key — the client must encrypt before upload' });
+        throw createError({ statusCode: 400, message: 'missing wrapped key — the client must encrypt before upload' });
     }
     if (!body.userId || !/^[0-9a-fA-F-]{36}$/.test(body.userId)) {
-        throw createError({ statusCode: 400, statusMessage: 'missing or malformed userId' });
+        throw createError({ statusCode: 400, message: 'missing or malformed userId' });
     }
     await verifyTurnstile(event, body.turnstileToken, 'register');
 
@@ -65,7 +65,7 @@ export default defineEventHandler(async (event) => {
         // Same shape as a validation error on purpose: whether a name is taken
         // is information, and the registration form is the one place it is
         // legitimate to give it — a login attempt never learns it.
-        throw createError({ statusCode: 409, statusMessage: 'username already taken' });
+        throw createError({ statusCode: 409, message: 'username already taken' });
     }
 
     const now = nowHours();
@@ -75,7 +75,7 @@ export default defineEventHandler(async (event) => {
         // Astronomically unlikely for an honest client, which is exactly why
         // it is treated as a conflict rather than silently re-minted: a
         // collision that is not random is an attack on someone else's id.
-        throw createError({ statusCode: 409, statusMessage: 'id collision — retry registration' });
+        throw createError({ statusCode: 409, message: 'id collision — retry registration' });
     }
     await db
         .prepare(

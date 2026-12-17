@@ -19,7 +19,7 @@ export default defineEventHandler(async (event) => {
     const user = await requireUser(event);
     const body = await readBody<{ password?: string }>(event);
     const ok = await verifyPassword(body.password ?? '', user.password_hash);
-    if (!ok) throw createError({ statusCode: 403, statusMessage: 'password does not match' });
+    if (!ok) throw createError({ statusCode: 403, message: 'password does not match' });
 
     const db = await useDb(event);
     await db.prepare('DELETE FROM users WHERE id = ?').run(user.id);
