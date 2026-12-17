@@ -85,6 +85,13 @@ export interface LabPayload {
     /** Monitoring-only labs (e.g. a total-E2 assay on injections) are plotted
         but never fed to calibration. */
     monitoringOnly?: boolean;
+    /** Photo of the lab report, canvas-compressed to a JPEG data URL.
+        Lives inside the payload — and therefore inside the encrypted sync
+        pipe — because a lab report is exactly as sensitive as the numbers
+        on it. Compression is a hard requirement, not a courtesy: photos
+        multiply payload size, and the sync protocol has no per-record
+        budgeting. */
+    photoDataUrl?: string;
 }
 
 export type LabRecord = HanaRecord<'lab', LabPayload>;

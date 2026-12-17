@@ -75,7 +75,8 @@
       "testosterone": "Testosterone",
       "unknown": "Other / unknown"
     },
-    "monitoringOnly": "Monitoring only (never calibrates)"
+    "monitoringOnly": "Monitoring only (never calibrates)",
+    "photo": "Lab report photo (optional)"
   },
   "journal": {
     "add": "Write a journal entry",

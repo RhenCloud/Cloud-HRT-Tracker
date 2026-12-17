@@ -15,6 +15,7 @@ const value = ref<number | null>(null);
 const unit = ref<'pg/ml' | 'pmol/l' | 'ng/dl'>('pg/ml');
 const analyte = ref<'E2' | 'T' | 'unknown'>('E2');
 const monitoringOnly = ref(false);
+const photoDataUrl = ref<string | null>(null);
 const when = ref<string>('');
 const saving = ref(false);
 
@@ -29,6 +30,13 @@ watch(unit, (u) => {
     else if (analyte.value === 'T') analyte.value = 'E2';
 });
 
+async function onPhoto(ev: Event): Promise<void> {
+    const file = (ev.target as HTMLInputElement).files?.[0];
+    if (!file) return;
+    const { compressPhoto } = await import('../utils/photoCompress');
+    photoDataUrl.value = await compressPhoto(file);
+}
+
 async function save(): Promise<void> {
     if (!valid.value || saving.value) return;
     saving.value = true;
@@ -40,8 +48,10 @@ async function save(): Promise<void> {
             unit: unit.value,
             analyte: analyte.value,
             ...(monitoringOnly.value ? { monitoringOnly: true } : {}),
+            ...(photoDataUrl.value ? { photoDataUrl: photoDataUrl.value } : {}),
         });
         value.value = null;
+        photoDataUrl.value = null;
         when.value = '';
         emit('saved');
         emit('close');
@@ -84,6 +94,18 @@ async function save(): Promise<void> {
                 </UFormField>
                 <UFormField :label="t('dose.time')">
                     <UInput v-model="when" type="datetime-local" class="w-full" />
+                </UFormField>
+                <UFormField :label="t('lab.photo')">
+                    <div class="space-y-2">
+                        <input
+                            type="file"
+                            accept="image/*"
+                            capture="environment"
+                            class="block w-full text-sm text-muted file:mr-3 file:rounded-md file:border-0 file:bg-elevated file:px-3 file:py-1.5 file:text-sm file:text-default"
+                            @change="onPhoto"
+                        />
+                        <img v-if="photoDataUrl" :src="photoDataUrl" alt="" class="max-h-32 rounded-md" />
+                    </div>
                 </UFormField>
                 <label class="flex items-center gap-2 text-sm text-hana-soft">
                     <USwitch v-model="monitoringOnly" />

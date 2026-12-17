@@ -75,7 +75,8 @@
       "testosterone": "睾酮",
       "unknown": "其他/未知"
     },
-    "monitoringOnly": "仅监测（不参与校准）"
+    "monitoringOnly": "仅监测（不参与校准）",
+    "photo": "化验单照片（可选）"
   },
   "journal": {
     "add": "写日记",

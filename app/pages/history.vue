@@ -74,6 +74,15 @@ const iconFor = (kind: TimelineRow['kind']): string =>
     kind === 'dose' ? 'i-lucide-syringe' : kind === 'lab' ? 'i-lucide-flask-conical' : 'i-lucide-pen-line';
 
 const confirmDelete = ref<string | null>(null);
+const zoomedPhoto = ref<string | null>(null);
+
+/** The photo rides inside the lab payload — typed narrow here because the
+    timeline row union does not carry the payload type param. */
+function photoOf(row: TimelineRow): string | null {
+    if (row.kind !== 'lab') return null;
+    const p = row.record.payload as { photoDataUrl?: string };
+    return p.photoDataUrl ?? null;
+}
 
 async function doDelete(id: string): Promise<void> {
     await remove(id);
@@ -99,6 +108,13 @@ async function doDelete(id: string): Promise<void> {
                     <div class="min-w-0 flex-1">
                         <p class="truncate text-sm">{{ describe(row) }}</p>
                         <p class="text-xs text-hana-soft">{{ timeOf(row.record) }}</p>
+                        <img
+                            v-if="photoOf(row)"
+                            :src="photoOf(row) ?? undefined"
+                            alt=""
+                            class="mt-2 max-h-40 cursor-zoom-in rounded-md"
+                            @click="zoomedPhoto = photoOf(row)"
+                        />
                     </div>
                     <UButton
                         icon="i-lucide-trash-2"
@@ -111,6 +127,12 @@ async function doDelete(id: string): Promise<void> {
                 </div>
             </div>
         </section>
+
+        <UModal :open="zoomedPhoto !== null" @update:open="(v: boolean) => !v && (zoomedPhoto = null)">
+            <template #body>
+                <img v-if="zoomedPhoto" :src="zoomedPhoto" alt="" class="w-full rounded-md" />
+            </template>
+        </UModal>
 
         <UModal :open="confirmDelete !== null" :title="t('common.delete')" @update:open="(v: boolean) => !v && (confirmDelete = null)">
             <template #body>
