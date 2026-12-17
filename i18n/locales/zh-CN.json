@@ -9,7 +9,11 @@
     "curves": "曲线",
     "plans": "方案",
     "settings": "设置",
-    "account": "账号"
+    "account": "账号",
+    "more": "更多",
+    "skip": "跳到主要内容",
+    "keys": "API 密钥",
+    "share": "分享链接"
   },
   "dose": {
     "add": "记录用药",
@@ -90,7 +94,10 @@
     "dueSoon": "即将到期",
     "noPlan": "还没有用药方案",
     "noRecords": "还没有记录——从第一剂开始",
-    "nextDose": "下一剂"
+    "nextDose": "下一剂",
+    "last30d": "最近 30 天",
+    "now": "现在",
+    "pressToLog": "点按记录"
   },
   "history": {
     "title": "历史",
@@ -118,7 +125,12 @@
     "empty": "还没有可绘制的数据",
     "viewMode": "视图模式",
     "candleInterval": "蜡烛图间隔",
-    "calibration": "校准方式"
+    "calibration": "校准方式",
+    "trendLabel": "趋势",
+    "trendNow": "现在",
+    "unitLabel": "pg/mL",
+    "summary": "{windowStart} 以来的曲线：峰值 {peak} pg/mL（{peakTime}），当前 {now} pg/mL",
+    "noSummary": "还没有可描述的曲线"
   },
   "plans": {
     "title": "用药方案",
@@ -259,7 +271,9 @@
     "revoke": "撤销",
     "revoked": "已撤销",
     "noShares": "还没有分享链接",
-    "needDoses": "至少需要一条用药记录才能分享曲线"
+    "needDoses": "至少需要一条用药记录才能分享曲线",
+    "pageHint": "只读链接只显示你选定的曲线与用药清单；链接的密钥在 # 之后，不会发送到服务器。",
+    "hasPassword": "有密码"
   },
   "keys": {
     "title": "API 密钥",
@@ -271,6 +285,12 @@
     "copyHint": "完整密钥只显示这一次——请立即复制到要使用它的客户端。丢失后无法找回，只能新建。",
     "nameRequired": "请输入名称",
     "revoked": "已撤销",
-    "lastUsed": "最后使用"
+    "lastUsed": "最后使用",
+    "pageHint": "密钥是账号的替身：用它接入 MCP 客户端或脚本。每把密钥独立包装数据密钥，撤销即失效。"
+  },
+  "more": {
+    "plansHint": "用药计划、周期和快捷模板",
+    "settingsHint": "语言、主题、体重、隐私说明",
+    "accountHint": "登录、同步、导出与删除"
   }
 }

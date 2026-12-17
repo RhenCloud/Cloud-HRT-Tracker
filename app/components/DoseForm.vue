@@ -123,14 +123,17 @@ async function save(): Promise<void> {
     <UModal :open="props.open" :title="t('dose.add')" @update:open="(v: boolean) => !v && emit('close')">
         <template #body>
             <div class="flex flex-col gap-4">
-                <!-- Route picker: the segmented control the whole form keys off. -->
-                <div class="flex flex-wrap gap-1 rounded-full bg-hana-low p-1">
+                <!-- Route picker: the segmented control the whole form keys off.
+                     Capsule track + capsule thumb — the one place pills survive
+                     in this system, because the thumb is a track selector. -->
+                <div class="flex flex-wrap gap-1 rounded-full bg-hana-high p-1">
                     <button
                         v-for="r in routeOptions"
                         :key="r"
                         type="button"
-                        class="rounded-full px-3 py-1.5 text-sm transition-colors"
-                        :class="route === r ? 'bg-primary/20 text-primary font-medium' : 'text-hana-soft hover:text-hana-ink'"
+                        class="rounded-full px-3 py-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-hana-signal focus-visible:-outline-offset-2"
+                        :class="route === r ? 'bg-hana-signal font-medium text-hana-surface' : 'text-hana-soft hover:text-hana-ink'"
+                        :aria-pressed="route === r"
                         @click="route = r"
                     >
                         {{ t(`dose.routes.${r}`) }}

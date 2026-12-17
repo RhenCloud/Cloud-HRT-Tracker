@@ -139,10 +139,11 @@ watch(() => sync.user.value?.id, () => void loadKeys(), { immediate: true });
                             v-for="scope in SCOPE_CATALOG"
                             :key="scope"
                             type="button"
-                            class="rounded-full px-2.5 py-1 text-xs transition-colors"
+                            class="rounded-hana-control border px-2.5 py-1 hana-num text-xs transition-colors focus-visible:outline-2 focus-visible:outline-hana-signal focus-visible:-outline-offset-2"
                             :class="selectedScopes.includes(scope)
-                                ? 'bg-primary text-inverted'
-                                : 'bg-elevated text-muted hover:text-default'"
+                                ? 'border-hana-signal bg-hana-signal text-hana-surface'
+                                : 'border-hana-line bg-elevated text-hana-soft hover:text-hana-ink'"
+                            :aria-pressed="selectedScopes.includes(scope)"
                             @click="toggleScope(scope)"
                         >
                             {{ scope }}

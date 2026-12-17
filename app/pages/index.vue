@@ -4,13 +4,17 @@
  * next, and the fastest path to logging a dose. It answers three questions
  * in one glance — am I in range, what do I owe, and how do I record — and
  * everything else is a link elsewhere.
+ *
+ * The level is the one number the whole app exists to answer, so it is the
+ * one element on the page that gets real scale: 56px mono with a 30-day
+ * sparkline beside it, answering "how much" and "which way" together.
  */
 import { planStatus, type PlanStatus } from '../domain/planSchedule';
-import { makeRecord } from '../domain/records';
+import type { CurvePoint } from '../domain/candles';
 
 const { t } = useI18n();
 const { doses, plans, templates, settings, addDose } = useRecords();
-const { currentE2 } = useSimulation();
+const { currentE2, e2At } = useSimulation();
 
 const doseFormOpen = ref(false);
 const labFormOpen = ref(false);
@@ -76,40 +80,62 @@ const levelDisplay = computed(() => {
     if (v === null) return null;
     return v >= 100 ? Math.round(v).toString() : v.toFixed(1);
 });
+
+/** The last 30 days, sampled for the sparkline. */
+const sparkPoints = computed<CurvePoint[]>(() => {
+    if (doses.value.length === 0) return [];
+    const nowH = Date.now() / 3600000;
+    const startH = nowH - 30 * 24;
+    const step = (30 * 24) / 120;
+    const out: CurvePoint[] = [];
+    for (let h = startH; h <= nowH; h += step) {
+        const v = e2At(h);
+        if (v !== null) out.push({ t: h * 3600000, v });
+    }
+    return out;
+});
 </script>
 
 <template>
-    <div class="flex flex-col gap-6">
-        <div class="flex items-baseline justify-between">
-            <h1 class="text-xl font-semibold">{{ t('nav.home') }}</h1>
-        </div>
+    <div class="flex flex-col gap-10">
+        <h1 class="text-2xl font-semibold tracking-tight">{{ t('nav.home') }}</h1>
 
         <!-- Current level: the one number the whole app exists to answer. -->
-        <section class="rounded-hana-card border border-hana-soft bg-hana-low p-5">
+        <section class="flex flex-col gap-2">
             <p class="text-sm text-hana-soft">{{ t('home.currentLevel') }}</p>
-            <p v-if="levelDisplay !== null" class="mt-1 text-4xl font-semibold tabular-nums">
-                {{ levelDisplay }}
-                <span class="text-base font-normal text-hana-soft">pg/mL</span>
-            </p>
-            <p v-else class="mt-1 text-sm text-hana-soft">{{ t('home.noRecords') }}</p>
+            <div v-if="levelDisplay !== null" class="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+                <p class="hana-num text-6xl leading-none font-semibold">
+                    {{ levelDisplay }}
+                    <span class="text-base font-normal text-hana-soft">pg/mL</span>
+                </p>
+                <div
+                    v-if="sparkPoints.length > 1"
+                    class="w-full max-w-sm text-hana-signal"
+                    :title="t('home.last30d')"
+                >
+                    <Sparkline :points="sparkPoints" />
+                </div>
+            </div>
+            <p v-else class="text-sm text-hana-soft">{{ t('home.noRecords') }}</p>
         </section>
 
         <!-- Plan obligations. -->
         <section v-if="statuses.length > 0" class="flex flex-col gap-2">
+            <h2 class="text-sm font-medium text-hana-soft">{{ t('home.nextDose') }}</h2>
             <div
                 v-for="s in statuses"
                 :key="s.planId"
-                class="flex items-center justify-between rounded-hana-card border p-4"
+                class="flex items-center justify-between gap-4 rounded-hana-card border p-4"
                 :class="{
                     'border-hana-line bg-hana-high': s.status === 'overdue',
                     'border-hana-soft bg-hana-low': s.status !== 'overdue',
                 }"
             >
-                <div>
+                <div class="min-w-0">
                     <p class="font-medium">
                         {{ statusPlan(s.planId)?.payload.alias || statusPlan(s.planId)?.payload.dose }}
                     </p>
-                    <p class="text-sm text-hana-soft">
+                    <p class="hana-num text-sm text-hana-soft">
                         {{ formatInstant(s.instant) }}
                     </p>
                 </div>
@@ -126,8 +152,8 @@ const levelDisplay = computed(() => {
         </section>
 
         <!-- Quick templates: one tap repeats a usual dose. -->
-        <section v-if="templates.length > 0">
-            <h2 class="mb-2 text-sm font-medium text-hana-soft">{{ t('home.quickDose') }}</h2>
+        <section v-if="templates.length > 0" class="flex flex-col gap-2">
+            <h2 class="text-sm font-medium text-hana-soft">{{ t('home.quickDose') }}</h2>
             <div class="flex flex-wrap gap-2">
                 <UButton
                     v-for="tpl in templates"

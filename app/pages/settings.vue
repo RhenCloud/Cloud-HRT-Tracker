@@ -56,8 +56,8 @@ const hrtMode = computed({
 </script>
 
 <template>
-    <div class="flex flex-col gap-6">
-        <h1 class="text-xl font-semibold">{{ t('settings.title') }}</h1>
+    <div class="flex flex-col gap-8">
+        <h1 class="text-2xl font-semibold tracking-tight">{{ t('settings.title') }}</h1>
 
         <section class="flex flex-col gap-4 rounded-hana-card border border-hana-soft bg-hana-low p-5">
             <h2 class="text-sm font-medium text-hana-soft">{{ t('settings.appearance') }}</h2>

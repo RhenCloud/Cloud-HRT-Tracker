@@ -1,10 +1,14 @@
-<!--
-  The account page: sign in, register, unlock, sync. One page rather than a
-  login/register split because the two forms share every field but one, and
-  the honest unit of account state is "can this device sync yet" — signed out,
-  signed in but locked, or ready.
--->
 <script setup lang="ts">
+/**
+ * The account page: sign in, register, unlock, sync, export, delete. One
+ * page rather than a login/register split because the two forms share every
+ * field but one, and the honest unit of account state is "can this device
+ * sync yet" — signed out, signed in but locked, or ready.
+ *
+ * API keys and share links moved to their own pages (Q16): they are separate
+ * capabilities with their own security stories, and stacking them into this
+ * page made a 209-line paper that answered four questions in a row.
+ */
 const { t } = useI18n();
 const sync = useSync();
 
@@ -107,103 +111,111 @@ const lastSyncedLabel = computed(() => {
 </script>
 
 <template>
-    <div class="mx-auto max-w-md space-y-6 p-4">
-        <h1 class="text-2xl font-semibold">{{ t('account.title') }}</h1>
+    <div class="flex flex-col gap-8">
+        <h1 class="text-2xl font-semibold tracking-tight">{{ t('account.title') }}</h1>
 
         <!-- Signed in -->
-        <UCard v-if="sync.user.value">
-            <div class="space-y-4">
-                <div class="flex items-center justify-between">
-                    <div>
-                        <p class="font-medium">{{ sync.user.value.displayName ?? sync.user.value.username }}</p>
-                        <p class="text-sm text-muted">@{{ sync.user.value.username }}</p>
-                    </div>
-                    <UBadge :color="sync.status.value === 'error' ? 'error' : sync.status.value === 'idle' ? 'success' : 'neutral'" variant="subtle">
-                        {{ statusLabel }}
-                    </UBadge>
+        <section v-if="sync.user.value" class="flex flex-col gap-4 rounded-hana-card border border-hana-soft bg-hana-low p-5">
+            <div class="flex items-center justify-between gap-4">
+                <div class="min-w-0">
+                    <p class="font-medium">{{ sync.user.value.displayName ?? sync.user.value.username }}</p>
+                    <p class="text-sm text-hana-soft">@{{ sync.user.value.username }}</p>
                 </div>
-
-                <p class="text-xs text-muted">{{ lastSyncedLabel }}</p>
-
-                <!-- Locked: the session is valid but the data key is gone -->
-                <div v-if="sync.locked.value" class="space-y-3">
-                    <p class="text-sm">{{ t('account.unlockNeeded') }}</p>
-                    <UInput v-model="password" type="password" :placeholder="t('account.password')" @keyup.enter="unlock" />
-                    <UButton :loading="busy" block @click="unlock">{{ t('account.unlock') }}</UButton>
-                </div>
-
-                <div v-else class="flex gap-2">
-                    <UButton :loading="sync.status.value === 'syncing'" class="flex-1" @click="sync.syncNow()">
-                        {{ t('account.syncNow') }}
-                    </UButton>
-                    <UButton color="neutral" variant="outline" @click="sync.logout()">{{ t('account.logout') }}</UButton>
-                </div>
-
-                <p v-if="sync.lastError.value" class="text-sm text-error">{{ sync.lastError.value }}</p>
+                <UBadge :color="sync.status.value === 'error' ? 'error' : sync.status.value === 'idle' ? 'success' : 'neutral'" variant="subtle">
+                    {{ statusLabel }}
+                </UBadge>
             </div>
-        </UCard>
+
+            <p class="hana-num text-xs text-hana-soft">{{ lastSyncedLabel }}</p>
+
+            <!-- Locked: the session is valid but the data key is gone -->
+            <div v-if="sync.locked.value" class="flex flex-col gap-3">
+                <p class="text-sm">{{ t('account.unlockNeeded') }}</p>
+                <UInput v-model="password" type="password" :placeholder="t('account.password')" @keyup.enter="unlock" />
+                <UButton :loading="busy" block @click="unlock">{{ t('account.unlock') }}</UButton>
+            </div>
+
+            <div v-else class="flex flex-wrap gap-2">
+                <UButton :loading="sync.status.value === 'syncing'" class="flex-1" @click="sync.syncNow()">
+                    {{ t('account.syncNow') }}
+                </UButton>
+                <UButton color="neutral" variant="outline" @click="sync.logout()">{{ t('account.logout') }}</UButton>
+            </div>
+
+            <p v-if="sync.lastError.value" class="text-sm text-hana-error">{{ sync.lastError.value }}</p>
+        </section>
 
         <!-- Signed out: one form, two modes -->
-        <UCard v-else>
-            <div class="space-y-4">
-                <p class="text-sm text-muted">{{ t('account.signedOut') }}</p>
-                <UInput v-model="username" :placeholder="t('account.username')" autocomplete="username" />
-                <UInput
-                    v-model="password"
-                    type="password"
-                    :placeholder="t('account.password')"
-                    :autocomplete="mode === 'register' ? 'new-password' : 'current-password'"
-                    @keyup.enter="submit"
-                />
-                <UInput v-if="mode === 'register'" v-model="displayName" :placeholder="t('account.displayName')" />
-                <UButton :loading="busy" block @click="submit">
-                    {{ mode === 'register' ? t('account.register') : t('account.signIn') }}
-                </UButton>
-                <UButton variant="link" block @click="mode = mode === 'signin' ? 'register' : 'signin'">
-                    {{ mode === 'signin' ? t('account.newHere') : t('account.haveAccount') }}
-                </UButton>
-            </div>
-        </UCard>
+        <section v-else class="flex flex-col gap-4 rounded-hana-card border border-hana-soft bg-hana-low p-5">
+            <p class="text-sm text-hana-soft">{{ t('account.signedOut') }}</p>
+            <UInput v-model="username" :placeholder="t('account.username')" autocomplete="username" />
+            <UInput
+                v-model="password"
+                type="password"
+                :placeholder="t('account.password')"
+                :autocomplete="mode === 'register' ? 'new-password' : 'current-password'"
+                @keyup.enter="submit"
+            />
+            <UInput v-if="mode === 'register'" v-model="displayName" :placeholder="t('account.displayName')" />
+            <UButton :loading="busy" block @click="submit">
+                {{ mode === 'register' ? t('account.register') : t('account.signIn') }}
+            </UButton>
+            <UButton variant="link" block @click="mode = mode === 'signin' ? 'register' : 'signin'">
+                {{ mode === 'signin' ? t('account.newHere') : t('account.haveAccount') }}
+            </UButton>
+        </section>
 
-        <ApiKeyPanel />
-
-        <SharePanel />
+        <!-- The two capability pages, indexed rather than embedded. -->
+        <nav class="flex flex-col divide-y divide-hana-soft rounded-hana-card border border-hana-soft bg-hana-low">
+            <NuxtLink to="/keys" class="flex min-h-14 items-center gap-3 px-5 py-3 transition-colors hover:bg-hana-high/50">
+                <UIcon name="i-lucide-key-round" class="size-5 shrink-0 text-hana-soft" />
+                <div class="min-w-0 flex-1">
+                    <p class="text-base">{{ t('keys.title') }}</p>
+                    <p class="text-sm text-hana-soft">{{ t('keys.pageHint') }}</p>
+                </div>
+                <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-hana-soft" />
+            </NuxtLink>
+            <NuxtLink to="/share" class="flex min-h-14 items-center gap-3 px-5 py-3 transition-colors hover:bg-hana-high/50">
+                <UIcon name="i-lucide-link" class="size-5 shrink-0 text-hana-soft" />
+                <div class="min-w-0 flex-1">
+                    <p class="text-base">{{ t('share.title') }}</p>
+                    <p class="text-sm text-hana-soft">{{ t('share.pageHint') }}</p>
+                </div>
+                <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-hana-soft" />
+            </NuxtLink>
+        </nav>
 
         <!-- Data export: always available, signed in or not — the local store is the plaintext source. -->
-        <UCard>
-            <div class="flex items-center justify-between">
-                <p class="text-sm">{{ t('account.exportData') }}</p>
-                <div class="flex gap-2">
-                    <UButton variant="outline" @click="exportData('json')">JSON</UButton>
-                    <UButton variant="outline" @click="exportData('csv')">CSV</UButton>
-                </div>
+        <section class="flex flex-wrap items-center justify-between gap-3 rounded-hana-card border border-hana-soft bg-hana-low p-5">
+            <p class="text-sm">{{ t('account.exportData') }}</p>
+            <div class="flex gap-2">
+                <UButton variant="outline" size="sm" @click="exportData('json')">JSON</UButton>
+                <UButton variant="outline" size="sm" @click="exportData('csv')">CSV</UButton>
             </div>
-        </UCard>
+        </section>
 
         <!-- Danger zone, signed in only. -->
-        <UCard v-if="sync.user.value">
-            <div class="space-y-3">
-                <p class="text-sm font-medium text-error">{{ t('account.dangerZone') }}</p>
-                <template v-if="!confirmingDelete">
-                    <UButton color="error" variant="outline" @click="confirmingDelete = true">
-                        {{ t('account.deleteAccount') }}
+        <section v-if="sync.user.value" class="flex flex-col gap-3 rounded-hana-card border border-hana-soft bg-hana-low p-5">
+            <p class="text-sm font-medium text-hana-error">{{ t('account.dangerZone') }}</p>
+            <template v-if="!confirmingDelete">
+                <UButton color="error" variant="outline" @click="confirmingDelete = true">
+                    {{ t('account.deleteAccount') }}
+                </UButton>
+            </template>
+            <template v-else>
+                <p class="text-sm">{{ t('account.deleteConfirm') }}</p>
+                <UInput v-model="deletePassword" type="password" :placeholder="t('account.password')" />
+                <div class="flex gap-2">
+                    <UButton color="error" :loading="busy" @click="deleteAccount">{{ t('account.deleteAccount') }}</UButton>
+                    <UButton color="neutral" variant="outline" @click="confirmingDelete = false; deletePassword = ''">
+                        {{ t('common.cancel') }}
                     </UButton>
-                </template>
-                <template v-else>
-                    <p class="text-sm">{{ t('account.deleteConfirm') }}</p>
-                    <UInput v-model="deletePassword" type="password" :placeholder="t('account.password')" />
-                    <div class="flex gap-2">
-                        <UButton color="error" :loading="busy" @click="deleteAccount">{{ t('account.deleteAccount') }}</UButton>
-                        <UButton color="neutral" variant="outline" @click="confirmingDelete = false; deletePassword = ''">
-                            {{ t('common.cancel') }}
-                        </UButton>
-                    </div>
-                </template>
-            </div>
-        </UCard>
+                </div>
+            </template>
+        </section>
 
         <UAlert v-if="error" color="error" variant="subtle" :title="error" />
 
-        <p class="text-xs leading-relaxed text-muted">{{ t('account.encryptionNote') }}</p>
+        <p class="max-w-prose text-sm leading-relaxed text-hana-soft">{{ t('account.encryptionNote') }}</p>
     </div>
 </template>

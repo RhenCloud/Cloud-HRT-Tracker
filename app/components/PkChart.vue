@@ -6,6 +6,13 @@
  * honest and the rendering exact — the curve IS the product here, so its
  * fidelity is worth owning.
  *
+ * Every colour comes from the CSS token system (`--hana-signal` for the curve,
+ * `--hana-rose` for the lab measurements, `--hana-ink-soft` for the axis) —
+ * hardcoded hsl() here would ignore the theme switch. Type is 12px minimum,
+ * the y axis carries its unit, and the curve gets a written summary so the
+ * chart is not the only way to read it (craft-checklist: charts ship a short
+ * description of the trend).
+ *
  * Two modes: a continuous line, or candles aggregating the curve into OHLC
  * buckets. Lab results overlay as points so the reader can see at a glance
  * how the model's story agrees or argues with the measurements.
@@ -27,8 +34,7 @@ const { t } = useI18n();
 const canvas = ref<HTMLCanvasElement | null>(null);
 const wrap = ref<HTMLDivElement | null>(null);
 
-const HUE_E2 = 330;
-const HUE_LAB = 200;
+const AXIS_FONT = '12px "IBM Plex Mono", ui-monospace, monospace';
 
 function draw(): void {
     const cv = canvas.value;
@@ -37,7 +43,7 @@ function draw(): void {
 
     const dpr = window.devicePixelRatio || 1;
     const width = el.clientWidth;
-    const height = 320;
+    const height = 360;
     cv.width = width * dpr;
     cv.height = height * dpr;
     cv.style.width = `${width}px`;
@@ -49,14 +55,16 @@ function draw(): void {
     ctx.clearRect(0, 0, width, height);
 
     const css = getComputedStyle(cv);
-    const ink = css.getPropertyValue('--hana-ink').trim() || '#e8e0e6';
-    const soft = css.getPropertyValue('--hana-soft').trim() || '#9c8f98';
-    const line = css.getPropertyValue('--hana-line').trim() || '#3a3340';
+    const ink = css.getPropertyValue('--hana-ink').trim() || '#eceef0';
+    const soft = css.getPropertyValue('--hana-ink-soft').trim() || '#9aa2ab';
+    const line = css.getPropertyValue('--hana-line').trim() || '#2f353d';
+    const signal = css.getPropertyValue('--hana-signal').trim() || '#5ec9c4';
+    const rose = css.getPropertyValue('--hana-rose').trim() || '#e8899e';
 
-    const padL = 48;
-    const padR = 12;
-    const padT = 12;
-    const padB = 24;
+    const padL = 56;
+    const padR = 16;
+    const padT = 20;
+    const padB = 32;
     const plotW = width - padL - padR;
     const plotH = height - padT - padB;
 
@@ -88,10 +96,15 @@ function draw(): void {
     const x = (t: number): number => padL + ((t - t0) / (t1 - t0 || 1)) * plotW;
     const y = (v: number): number => padT + plotH - ((v - vMin) / (vMax - vMin)) * plotH;
 
-    // Horizontal gridlines with y labels — concentration units in pg/mL.
-    ctx.font = '10px system-ui, sans-serif';
+    // Horizontal gridlines with y labels — concentration in pg/mL, the unit
+    // stated once at the top of the axis rather than repeated per tick.
+    ctx.font = AXIS_FONT;
     ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
     const gridLines = 4;
+    // The top gridline's label would collide with the axis caption, so the
+    // caption is drawn above the plot area and the first label is the
+    // top gridline itself — one hierarchy, no overlap.
     for (let i = 0; i <= gridLines; i++) {
         const v = vMin + ((vMax - vMin) * i) / gridLines;
         const gy = y(v);
@@ -102,11 +115,19 @@ function draw(): void {
         ctx.lineTo(width - padR, gy);
         ctx.stroke();
         ctx.fillStyle = soft;
-        ctx.fillText(v >= 100 ? Math.round(v).toString() : v.toFixed(0), padL - 6, gy + 3);
+        ctx.fillText(v >= 100 ? Math.round(v).toString() : v.toFixed(0), padL - 8, gy);
     }
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'bottom';
+    ctx.fillStyle = soft;
+    // The unit caption lives inside the plot's top-right corner, clear of the
+    // y-axis tick labels (which hug the left edge) and of the curve (which
+    // peaks from the left in this app's dose history).
+    ctx.fillText('pg/mL', width - padR - 4, padT + 4);
 
     // Date ticks: one per day at most, and fewer when crowded.
     ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
     const days = (t1 - t0) / 86400000;
     const step = Math.max(1, Math.ceil(days / 7));
     const startDay = new Date(t0);
@@ -115,11 +136,8 @@ function draw(): void {
     for (let d = startDay.getTime(); d < t1; d += step * 86400000) {
         if (d < t0) continue;
         const label = new Intl.DateTimeFormat(undefined, { month: 'numeric', day: 'numeric', timeZone: props.tz }).format(new Date(d));
-        ctx.fillText(label, x(d), height - 6);
+        ctx.fillText(label, x(d), height - 8);
     }
-
-    const hueStroke = `hsl(${HUE_E2} 70% 72%)`;
-    const hueFill = `hsl(${HUE_E2} 70% 72% / 0.12)`;
 
     if (props.mode === 'line') {
         // Area under the curve, then the curve itself.
@@ -129,14 +147,14 @@ function draw(): void {
         ctx.lineTo(x(props.points[props.points.length - 1]!.t), y(vMin));
         ctx.lineTo(x(props.points[0]!.t), y(vMin));
         ctx.closePath();
-        ctx.fillStyle = hueFill;
+        ctx.fillStyle = `color-mix(in oklab, ${signal} 14%, transparent)`;
         ctx.fill();
 
         ctx.beginPath();
         ctx.moveTo(x(props.points[0]!.t), y(props.points[0]!.v));
         for (const p of props.points) ctx.lineTo(x(p.t), y(p.v));
-        ctx.strokeStyle = hueStroke;
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = signal;
+        ctx.lineWidth = 1.75;
         ctx.stroke();
     } else {
         const candles = aggregateCandles(props.points, props.candleIntervalH, props.tz);
@@ -146,7 +164,7 @@ function draw(): void {
             const rising = c.close >= c.open;
             // Rising candles draw filled, falling ones hollow — the direction
             // cue survives without red/green, which this palette does not have.
-            ctx.strokeStyle = hueStroke;
+            ctx.strokeStyle = signal;
             ctx.lineWidth = 1;
             // Wick
             ctx.beginPath();
@@ -158,7 +176,7 @@ function draw(): void {
             const bodyBottom = y(Math.min(c.open, c.close));
             const bodyH = Math.max(1, bodyBottom - bodyTop);
             if (rising) {
-                ctx.fillStyle = hueStroke;
+                ctx.fillStyle = signal;
                 ctx.fillRect(cx - candleWidthPx / 2, bodyTop, candleWidthPx, bodyH);
             } else {
                 ctx.strokeRect(cx - candleWidthPx / 2, bodyTop, candleWidthPx, bodyH);
@@ -170,11 +188,11 @@ function draw(): void {
     // the reader should see the argument, not have it smoothed away.
     for (const lp of labPoints) {
         ctx.beginPath();
-        ctx.arc(x(lp.t), y(lp.v), 3.5, 0, Math.PI * 2);
-        ctx.fillStyle = `hsl(${HUE_LAB} 80% 65%)`;
+        ctx.arc(x(lp.t), y(lp.v), 4, 0, Math.PI * 2);
+        ctx.fillStyle = rose;
         ctx.fill();
         ctx.strokeStyle = ink;
-        ctx.lineWidth = 1;
+        ctx.lineWidth = 1.5;
         ctx.stroke();
     }
 
@@ -184,7 +202,7 @@ function draw(): void {
         ctx.beginPath();
         ctx.moveTo(x(nowMs), padT);
         ctx.lineTo(x(nowMs), padT + plotH);
-        ctx.strokeStyle = `hsl(${HUE_LAB} 80% 65% / 0.6)`;
+        ctx.strokeStyle = `color-mix(in oklab, ${soft} 60%, transparent)`;
         ctx.setLineDash([4, 4]);
         ctx.lineWidth = 1;
         ctx.stroke();
@@ -200,11 +218,39 @@ onMounted(() => {
 });
 onUnmounted(() => observer?.disconnect());
 watch(() => [props.points, props.mode, props.candleIntervalH, props.labs], draw, { deep: true });
+
+/**
+ * The written summary: the chart's story in one sentence, so a screen reader
+ * or a reader in a hurry gets the trend without reading pixels. The window
+ * the sentence covers is stated in dates, because "from 0 to 9" is meaningless
+ * without knowing the window starts a month back at the trough.
+ */
+const summary = computed(() => {
+    const pts = props.points;
+    if (pts.length === 0) return null;
+    const fmt = new Intl.DateTimeFormat(undefined, { month: 'numeric', day: 'numeric', timeZone: props.tz });
+    let peak = pts[0]!;
+    for (const p of pts) if (p.v > peak.v) peak = p;
+    const round = (v: number) => (v >= 100 ? Math.round(v).toString() : v.toFixed(1));
+    return t('curves.summary', {
+        windowStart: fmt.format(new Date(pts[0]!.t)),
+        peak: round(peak.v),
+        peakTime: fmt.format(new Date(peak.t)),
+        now: round(pts[pts.length - 1]!.v),
+    });
+});
 </script>
 
 <template>
     <div ref="wrap" class="w-full">
-        <canvas v-if="points.length > 0" ref="canvas" class="block w-full" role="img" :aria-label="t('curves.title')" />
+        <canvas
+            v-if="points.length > 0"
+            ref="canvas"
+            class="block w-full"
+            role="img"
+            :aria-label="summary ?? t('curves.title')"
+        />
         <p v-else class="py-12 text-center text-sm text-hana-soft">{{ t('curves.empty') }}</p>
+        <p v-if="summary" class="mt-3 text-sm text-hana-soft">{{ summary }}</p>
     </div>
 </template>

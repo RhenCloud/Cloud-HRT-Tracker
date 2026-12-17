@@ -62,9 +62,9 @@ const points = computed<CurvePoint[]>(() => {
 </script>
 
 <template>
-    <div class="flex flex-col gap-6">
+    <div class="flex flex-col gap-8">
         <div class="flex flex-wrap items-center justify-between gap-3">
-            <h1 class="text-xl font-semibold">{{ t('curves.title') }}</h1>
+            <h1 class="text-2xl font-semibold tracking-tight">{{ t('curves.title') }}</h1>
             <div class="flex items-center gap-2">
                 <!-- aria-labels, not visible labels: three selects in a row
                      would be a wall of text, but an unlabeled control whose

@@ -9,7 +9,11 @@
     "curves": "Curves",
     "plans": "Plans",
     "settings": "Settings",
-    "account": "Account"
+    "account": "Account",
+    "more": "More",
+    "skip": "Skip to content",
+    "keys": "API keys",
+    "share": "Share links"
   },
   "dose": {
     "add": "Log a dose",
@@ -90,7 +94,10 @@
     "dueSoon": "Due soon",
     "noPlan": "No medication plan yet",
     "noRecords": "Nothing recorded yet — start with the first dose",
-    "nextDose": "Next dose"
+    "nextDose": "Next dose",
+    "last30d": "Last 30 days",
+    "now": "Now",
+    "pressToLog": "Tap to log"
   },
   "history": {
     "title": "History",
@@ -118,7 +125,12 @@
     "empty": "Nothing to draw yet",
     "viewMode": "View mode",
     "candleInterval": "Candle interval",
-    "calibration": "Calibration"
+    "calibration": "Calibration",
+    "trendLabel": "Trend",
+    "trendNow": "Now",
+    "unitLabel": "pg/mL",
+    "summary": "Curve since {windowStart}: peak {peak} pg/mL ({peakTime}), now {now} pg/mL",
+    "noSummary": "No curve to describe yet"
   },
   "plans": {
     "title": "Medication plans",
@@ -159,7 +171,7 @@
     "themes": {
       "dark": "Dark",
       "light": "Light",
-      "system": "System"
+      "system": "Follow system"
     },
     "weight": "Body weight (kg)",
     "weightHint": "Concentration simulation scales by weight",
@@ -259,7 +271,9 @@
     "revoke": "Revoke",
     "revoked": "Revoked",
     "noShares": "No share links yet",
-    "needDoses": "At least one dose record is needed to share a curve"
+    "needDoses": "At least one dose record is needed to share a curve",
+    "pageHint": "A read-only link shows the curve and dose list you chose. The key sits after the #, and the server never sees it.",
+    "hasPassword": "Password protected"
   },
   "keys": {
     "title": "API keys",
@@ -271,6 +285,12 @@
     "copyHint": "The full key is shown only once — copy it into the client that will use it now. It cannot be recovered; a lost key means a new one.",
     "nameRequired": "Name required",
     "revoked": "revoked",
-    "lastUsed": "last used"
+    "lastUsed": "last used",
+    "pageHint": "A key stands in for your account: point a MCP client or script at it. Each key wraps the data key independently and dies on revocation."
+  },
+  "more": {
+    "plansHint": "Schedules, cycles and quick templates",
+    "settingsHint": "Language, theme, weight, privacy",
+    "accountHint": "Sign in, sync, export, delete"
   }
 }

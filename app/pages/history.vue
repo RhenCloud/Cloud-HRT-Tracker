@@ -121,8 +121,8 @@ async function doDelete(id: string): Promise<void> {
 </script>
 
 <template>
-    <div class="flex flex-col gap-6">
-        <h1 class="text-xl font-semibold">{{ t('history.title') }}</h1>
+    <div class="flex flex-col gap-8">
+        <h1 class="text-2xl font-semibold tracking-tight">{{ t('history.title') }}</h1>
 
         <p v-if="rows.length === 0" class="text-sm text-hana-soft">{{ t('history.empty') }}</p>
 
@@ -137,7 +137,7 @@ async function doDelete(id: string): Promise<void> {
                     <UIcon :name="iconFor(row.kind)" class="size-4 shrink-0 text-hana-soft" />
                     <div class="min-w-0 flex-1">
                         <p class="truncate text-sm">{{ describe(row) }}</p>
-                        <p class="text-xs text-hana-soft">{{ timeOf(row.record) }}</p>
+                        <p class="hana-num text-xs text-hana-soft">{{ timeOf(row.record) }}</p>
                         <img
                             v-if="photoOf(row)"
                             :src="photoOf(row) ?? undefined"

@@ -159,9 +159,9 @@ async function addTemplateFromDose(): Promise<void> {
 </script>
 
 <template>
-    <div class="flex flex-col gap-6">
-        <div class="flex items-center justify-between">
-            <h1 class="text-xl font-semibold">{{ t('plans.title') }}</h1>
+    <div class="flex flex-col gap-8">
+        <div class="flex items-center justify-between gap-3">
+            <h1 class="text-2xl font-semibold tracking-tight">{{ t('plans.title') }}</h1>
             <UButton size="sm" icon="i-lucide-plus" @click="openCreate">{{ t('plans.add') }}</UButton>
         </div>
 

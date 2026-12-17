@@ -23,9 +23,11 @@ export default defineNuxtConfig({
   },
 
   colorMode: {
-    // Dark is the reference theme; class-based so the toggle is instant and
-    // independent of the OS once the user has chosen.
-    preference: 'dark',
+    // Follows the OS: the app is read at night on a phone and in daylight at a
+    // desk, and the system preference is the only signal that knows which.
+    // Dark is still the reference theme — the token file is authored dark-first
+    // and light is derived from it.
+    preference: 'system',
     fallback: 'dark',
     classSuffix: '',
   },
@@ -64,7 +66,8 @@ export default defineNuxtConfig({
       title: '',
       meta: [
         { name: 'description', content: 'HRT logging, concentration curves and reminders.' },
-        { name: 'theme-color', content: '#0c0a09' },
+        // The dark surface token, so browser chrome matches the app ground.
+        { name: 'theme-color', content: '#0b0c0e' },
       ],
     },
   },

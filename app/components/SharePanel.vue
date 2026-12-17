@@ -169,9 +169,12 @@ watch(() => sync.user.value?.id, () => void loadShares(), { immediate: true });
                 <p class="text-xs text-muted mb-1">{{ t('share.shareList') }}</p>
                 <ul class="text-sm divide-y divide-default">
                     <li v-for="s in shares" :key="s.id" class="flex items-center justify-between py-1.5">
-                        <span class="text-muted text-xs">
+                        <span class="hana-num text-xs text-hana-soft">
                             {{ new Date(s.expires_at).toLocaleDateString() }}
-                            <span v-if="s.has_password">· 🔒</span>
+                            <span v-if="s.has_password" class="inline-flex items-center gap-1">
+                                <UIcon name="i-lucide-lock" class="size-3" aria-hidden="true" />
+                                <span class="sr-only">{{ t('share.hasPassword') }}</span>
+                            </span>
                         </span>
                         <UButton size="xs" color="error" variant="ghost" @click="revoke(s.id)">
                             {{ t('share.revoke') }}

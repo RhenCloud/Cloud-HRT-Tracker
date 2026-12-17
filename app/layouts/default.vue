@@ -2,11 +2,13 @@
 /**
  * The application chrome.
  *
- * HRT tracking is a phone-in-pocket activity, so the layout is mobile-first:
- * a bottom tab bar on narrow screens, a slim rail on wide ones — same five
- * destinations, same order, because the model in the user's head should not
- * depend on the device in their hand. Depth is a hairline and a lighter fill,
- * per the design tokens; there are no shadows anywhere in this chrome.
+ * Two nav shapes for two physical situations: a labelled sidebar on wide
+ * screens (icon + word, so the destination never has to be guessed), a
+ * four-slot tab bar on phones — home, history, curves, and a "more" index
+ * holding the low-frequency destinations (plans, settings, account). Same
+ * information architecture on both; the labels are the point of the sidebar.
+ *
+ * Depth is a hairline and a lighter fill — no shadows anywhere in this chrome.
  */
 const { t } = useI18n();
 const route = useRoute();
@@ -17,13 +19,23 @@ const route = useRoute();
 useRecords();
 useReminders();
 
-const tabs = computed(() => [
+const primaryTabs = computed(() => [
     { to: '/', label: t('nav.home'), icon: 'i-lucide-home' },
     { to: '/history', label: t('nav.history'), icon: 'i-lucide-clock' },
     { to: '/curves', label: t('nav.curves'), icon: 'i-lucide-line-chart' },
     { to: '/plans', label: t('nav.plans'), icon: 'i-lucide-calendar-check' },
+]);
+
+const secondaryTabs = computed(() => [
     { to: '/settings', label: t('nav.settings'), icon: 'i-lucide-settings' },
     { to: '/account', label: t('nav.account'), icon: 'i-lucide-user-round' },
+]);
+
+const mobileTabs = computed(() => [
+    { to: '/', label: t('nav.home'), icon: 'i-lucide-home' },
+    { to: '/history', label: t('nav.history'), icon: 'i-lucide-clock' },
+    { to: '/curves', label: t('nav.curves'), icon: 'i-lucide-line-chart' },
+    { to: '/more', label: t('nav.more'), icon: 'i-lucide-ellipsis' },
 ]);
 
 const isActive = (to: string) =>
@@ -32,45 +44,72 @@ const isActive = (to: string) =>
 
 <template>
     <div class="min-h-dvh bg-hana-surface text-hana-ink">
-        <!-- Wide screens: the rail. -->
+        <a
+            href="#main"
+            class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-hana-control focus:bg-hana-high focus:px-3 focus:py-2 focus:text-sm"
+        >{{ t('nav.skip') }}</a>
+
+        <!-- Wide screens: the labelled sidebar. -->
         <nav
-            class="fixed inset-y-0 left-0 hidden w-16 flex-col items-center gap-1 border-r border-hana-soft bg-hana-low py-4 md:flex"
+            class="fixed inset-y-0 left-0 hidden w-56 flex-col border-r border-hana-soft bg-hana-low px-3 py-4 md:flex"
             aria-label="Primary"
         >
-            <img src="~/assets/brand/hana-vial.svg" :alt="t('app.name')" class="mb-4 size-8" >
-            <NuxtLink
-                v-for="tab in tabs"
-                :key="tab.to"
-                :to="tab.to"
-                class="flex size-11 items-center justify-center rounded-full transition-colors"
-                :class="isActive(tab.to)
-                    ? 'bg-hana-high text-hana-ink'
-                    : 'text-hana-soft hover:bg-hana-high/60'"
-                :aria-label="tab.label"
-                :title="tab.label"
-            >
-                <UIcon :name="tab.icon" class="size-5" />
+            <NuxtLink to="/" class="mb-6 flex items-center gap-2 px-2">
+                <HanaMark class="size-6 text-hana-signal" />
+                <span class="font-mono text-sm font-medium tracking-tight">Hana</span>
             </NuxtLink>
+
+            <div class="flex flex-col gap-0.5">
+                <NuxtLink
+                    v-for="tab in primaryTabs"
+                    :key="tab.to"
+                    :to="tab.to"
+                    class="flex min-h-10 items-center gap-2.5 rounded-hana-control px-2.5 text-sm transition-colors"
+                    :class="isActive(tab.to)
+                        ? 'bg-hana-high font-medium text-hana-ink'
+                        : 'text-hana-soft hover:bg-hana-high/60 hover:text-hana-ink'"
+                >
+                    <UIcon :name="tab.icon" class="size-4 shrink-0" />
+                    <span>{{ tab.label }}</span>
+                </NuxtLink>
+            </div>
+
+            <div class="mt-auto flex flex-col gap-0.5 border-t border-hana-soft pt-3">
+                <NuxtLink
+                    v-for="tab in secondaryTabs"
+                    :key="tab.to"
+                    :to="tab.to"
+                    class="flex min-h-10 items-center gap-2.5 rounded-hana-control px-2.5 text-sm transition-colors"
+                    :class="isActive(tab.to)
+                        ? 'bg-hana-high font-medium text-hana-ink'
+                        : 'text-hana-soft hover:bg-hana-high/60 hover:text-hana-ink'"
+                >
+                    <UIcon :name="tab.icon" class="size-4 shrink-0" />
+                    <span>{{ tab.label }}</span>
+                </NuxtLink>
+            </div>
         </nav>
 
-        <!-- Content column: offset by the rail on wide screens, padded for the
-             tab bar on narrow ones. -->
-        <main class="pb-20 md:pb-0 md:pl-16">
-            <div class="mx-auto max-w-2xl px-4 py-6">
+        <!-- Content column: offset by the sidebar on wide screens, padded for
+             the tab bar on narrow ones. 56rem = 896px: wide enough for the
+             curve to be the product, narrow enough that body copy stays in
+             the 45–75 character band. -->
+        <main id="main" class="pb-24 md:pb-0 md:pl-56">
+            <div class="mx-auto max-w-[56rem] px-4 py-6 md:px-8 md:py-10">
                 <slot />
             </div>
         </main>
 
-        <!-- Narrow screens: the tab bar. -->
+        <!-- Narrow screens: the tab bar. Four destinations, 44px+ targets. -->
         <nav
-            class="fixed inset-x-0 bottom-0 flex border-t border-hana-soft bg-hana-low md:hidden"
+            class="fixed inset-x-0 bottom-0 flex border-t border-hana-soft bg-hana-low pb-[env(safe-area-inset-bottom)] md:hidden"
             aria-label="Primary"
         >
             <NuxtLink
-                v-for="tab in tabs"
+                v-for="tab in mobileTabs"
                 :key="tab.to"
                 :to="tab.to"
-                class="flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px]"
+                class="flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-xs"
                 :class="isActive(tab.to) ? 'text-hana-ink' : 'text-hana-soft'"
             >
                 <UIcon :name="tab.icon" class="size-5" />
