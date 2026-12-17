@@ -169,7 +169,11 @@
             "live": "仅当前用药",
             "all": "全部历史"
         },
-        "timezone": "时区"
+        "timezone": "时区",
+        "appearance": "外观",
+        "body": "身体参数",
+        "privacy": "隐私",
+        "privacyText": "你的记录只存在这台设备的浏览器里。当前版本没有账号系统；后续的云同步会在传输前加密，但服务器运营方在技术上有能力解密——这不是端到端加密。详细说明见 README。"
     },
     "common": {
         "save": "保存",
@@ -187,5 +191,10 @@
         "empty": "还没有模板——记录一次用药后可以存",
         "fromLast": "复制最近一次用药作为模板",
         "namePlaceholder": "模板名，如「周一那针」"
+    },
+    "reminders": {
+        "title": "用药提醒",
+        "dueBody": "{name} 到时间了",
+        "overdueBody": "{name} 已经超时——记得补上"
     }
 }

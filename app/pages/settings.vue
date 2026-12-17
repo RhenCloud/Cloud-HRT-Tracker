@@ -1,0 +1,98 @@
+<script setup lang="ts">
+/**
+ * Settings: language, appearance, body weight (the simulation input), and
+ * the honest statement about what the account does and does not protect.
+ * There is no account UI here yet — sync lands in Phase 3 — so this page
+ * carries the privacy facts the README states, in the place a user would
+ * look for them.
+ */
+const { t, locale, setLocale } = useI18n();
+const colorMode = useColorMode();
+const { settings, saveSettings } = useRecords();
+
+const languageOptions = [
+    { value: 'zh-CN', label: '简体中文' },
+    { value: 'en', label: 'English' },
+];
+
+const language = computed({
+    get: () => locale.value,
+    set: (v: string) => { void setLocale(v as 'zh-CN' | 'en'); },
+});
+
+const themeOptions = computed(() => [
+    { value: 'dark', label: t('settings.themes.dark') },
+    { value: 'light', label: t('settings.themes.light') },
+    { value: 'system', label: t('settings.themes.system') },
+]);
+
+const theme = computed({
+    get: () => colorMode.preference,
+    set: (v: string) => { colorMode.preference = v; },
+});
+
+const weight = ref<number | null>(null);
+watch(settings, (s) => {
+    if (weight.value === null) weight.value = s.bodyWeightKG;
+}, { immediate: true });
+
+async function commitWeight(): Promise<void> {
+    if (weight.value === null || weight.value === settings.value.bodyWeightKG) return;
+    // The engine needs a plausible weight; an implausible one must not
+    // silently replace a good one — it would poison every curve.
+    if (!Number.isFinite(weight.value) || weight.value < 25 || weight.value > 300) return;
+    await saveSettings({ bodyWeightKG: weight.value });
+}
+
+const hrtModeOptions = computed(() => [
+    { value: 'transfem', label: t('settings.modes.transfem') },
+    { value: 'transmasc', label: t('settings.modes.transmasc') },
+]);
+
+const hrtMode = computed({
+    get: () => settings.value.hrtMode,
+    set: (v: 'transfem' | 'transmasc') => { void saveSettings({ hrtMode: v }); },
+});
+</script>
+
+<template>
+    <div class="flex flex-col gap-6">
+        <h1 class="text-xl font-semibold">{{ t('settings.title') }}</h1>
+
+        <section class="flex flex-col gap-4 rounded-hana-card border border-hana-soft bg-hana-low p-5">
+            <h2 class="text-sm font-medium text-hana-soft">{{ t('settings.appearance') }}</h2>
+            <UFormField :label="t('settings.language')">
+                <USelect v-model="language" :items="languageOptions" value-key="value" class="w-full max-w-60" />
+            </UFormField>
+            <UFormField :label="t('settings.theme')">
+                <USelect v-model="theme" :items="themeOptions" value-key="value" class="w-full max-w-60" />
+            </UFormField>
+        </section>
+
+        <section class="flex flex-col gap-4 rounded-hana-card border border-hana-soft bg-hana-low p-5">
+            <h2 class="text-sm font-medium text-hana-soft">{{ t('settings.body') }}</h2>
+            <UFormField :label="t('settings.weight')" :help="t('settings.weightHint')">
+                <UInput
+                    v-model.number="weight"
+                    type="number"
+                    min="25"
+                    max="300"
+                    step="0.5"
+                    class="w-full max-w-60"
+                    @blur="commitWeight"
+                    @keydown.enter="commitWeight"
+                />
+            </UFormField>
+            <UFormField :label="t('settings.hrtMode')">
+                <USelect v-model="hrtMode" :items="hrtModeOptions" value-key="value" class="w-full max-w-60" />
+            </UFormField>
+        </section>
+
+        <section class="flex flex-col gap-2 rounded-hana-card border border-hana-soft bg-hana-low p-5">
+            <h2 class="text-sm font-medium text-hana-soft">{{ t('settings.privacy') }}</h2>
+            <p class="text-sm leading-relaxed text-hana-soft">
+                {{ t('settings.privacyText') }}
+            </p>
+        </section>
+    </div>
+</template>

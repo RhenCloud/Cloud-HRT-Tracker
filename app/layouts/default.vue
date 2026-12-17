@@ -11,6 +11,12 @@
 const { t } = useI18n();
 const route = useRoute();
 
+// Boot the data layer and the reminder tick for as long as the app is open.
+// Both are inert on the server render — records guard on import.meta.client
+// and the reminder engine only sets its timer in onMounted.
+useRecords();
+useReminders();
+
 const tabs = computed(() => [
     { to: '/', label: t('nav.home'), icon: 'i-lucide-home' },
     { to: '/history', label: t('nav.history'), icon: 'i-lucide-clock' },

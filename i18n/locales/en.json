@@ -169,7 +169,11 @@
             "live": "Current regimen only",
             "all": "Full history"
         },
-        "timezone": "Time zone"
+        "timezone": "Time zone",
+        "appearance": "Appearance",
+        "body": "Body",
+        "privacy": "Privacy",
+        "privacyText": "Your records live only in this device's browser. This version has no account system; cloud sync will encrypt before transit, but the server operator can technically decrypt — this is not end-to-end encryption. See the README for details."
     },
     "common": {
         "save": "Save",
@@ -187,5 +191,10 @@
         "empty": "No templates yet — save one after logging a dose",
         "fromLast": "Copy the most recent dose as the template",
         "namePlaceholder": "Template name, e.g. “the Monday shot”"
+    },
+    "reminders": {
+        "title": "Dose reminder",
+        "dueBody": "{name} is due",
+        "overdueBody": "{name} is overdue — don't forget it"
     }
 }
