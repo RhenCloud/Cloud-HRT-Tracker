@@ -166,7 +166,7 @@ watch(() => sync.user.value?.id, () => void loadShares(), { immediate: true });
             </div>
 
             <div v-if="shares.length">
-                <p class="text-xs text-muted mb-1">{{ t('share.shareList') }}</p>
+                <p class="text-xs text-hana-soft mb-1">{{ t('share.shareList') }}</p>
                 <ul class="text-sm divide-y divide-default">
                     <li v-for="s in shares" :key="s.id" class="flex items-center justify-between py-1.5">
                         <span class="hana-num text-xs text-hana-soft">

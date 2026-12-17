@@ -133,7 +133,7 @@ watch(() => sync.user.value?.id, () => void loadKeys(), { immediate: true });
                     <UInput v-model="keyName" :placeholder="t('keys.namePlaceholder')" class="w-full" />
                 </UFormField>
                 <div>
-                    <p class="mb-1 text-xs text-muted">{{ t('keys.scopes') }}</p>
+                    <p class="mb-1 text-xs text-hana-soft">{{ t('keys.scopes') }}</p>
                     <div class="flex flex-wrap gap-1.5">
                         <button
                             v-for="scope in SCOPE_CATALOG"
@@ -172,10 +172,10 @@ watch(() => sync.user.value?.id, () => void loadKeys(), { immediate: true });
                         <div class="min-w-0">
                             <p class="truncate text-sm">
                                 {{ k.name }}
-                                <span class="font-mono text-xs text-muted">{{ k.prefix }}…</span>
-                                <span v-if="k.revoked" class="text-xs text-error">{{ t('keys.revoked') }}</span>
+                                <span class="hana-num text-xs text-hana-soft">{{ k.prefix }}…</span>
+                                <span v-if="k.revoked" class="text-xs text-hana-error">{{ t('keys.revoked') }}</span>
                             </p>
-                            <p class="truncate text-xs text-muted">
+                            <p class="truncate text-xs text-hana-soft">
                                 {{ k.scopes.join(' ') }}
                                 <template v-if="k.lastUsedAt">· {{ t('keys.lastUsed') }} {{ new Date(k.lastUsedAt).toLocaleDateString() }}</template>
                             </p>
@@ -193,7 +193,7 @@ watch(() => sync.user.value?.id, () => void loadKeys(), { immediate: true });
                 </ul>
             </div>
 
-            <p v-if="error" class="text-xs text-error">{{ error }}</p>
+            <p v-if="error" class="text-xs text-hana-error">{{ error }}</p>
         </div>
     </UCard>
 </template>

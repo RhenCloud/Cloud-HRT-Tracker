@@ -96,14 +96,14 @@ const expiryText = computed(() =>
 </script>
 
 <template>
-    <div class="min-h-dvh bg-default text-default">
+    <div class="min-h-dvh bg-hana-surface text-hana-ink">
         <div class="mx-auto max-w-2xl px-4 py-8 space-y-6">
             <div class="flex items-baseline justify-between">
                 <h1 class="text-xl font-semibold">{{ t('share.title') }}</h1>
-                <span class="text-xs text-muted">Hana Tracker</span>
+                <span class="text-xs text-hana-soft">Hana Tracker</span>
             </div>
 
-            <p v-if="state === 'loading'" class="text-muted">{{ t('share.loading') }}</p>
+            <p v-if="state === 'loading'" class="text-hana-soft">{{ t('share.loading') }}</p>
 
             <UCard v-else-if="state === 'password'">
                 <div class="space-y-3">
@@ -140,11 +140,11 @@ const expiryText = computed(() =>
                     <ul class="text-sm space-y-1">
                         <li v-for="(e, i) in snapshot.events" :key="i" class="flex justify-between">
                             <span>{{ t(`dose.esters.${e.ester}`, e.ester) }} {{ e.doseMG }} mg · {{ t(`dose.routes.${e.route}`, e.route) }}</span>
-                            <span class="text-muted">{{ new Date(e.timeH * 3600000).toLocaleString(locale) }}</span>
+                            <span class="hana-num text-hana-soft">{{ new Date(e.timeH * 3600000).toLocaleString(locale) }}</span>
                         </li>
                     </ul>
                 </UCard>
-                <p class="text-xs text-muted">{{ t('share.expiresAt', { time: expiryText }) }}</p>
+                <p class="text-xs text-hana-soft">{{ t('share.expiresAt', { time: expiryText }) }}</p>
             </template>
 
             <UAlert v-else-if="state === 'gone'" color="warning" variant="subtle" :title="t('share.gone')" />

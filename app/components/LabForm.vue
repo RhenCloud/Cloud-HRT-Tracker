@@ -101,7 +101,7 @@ async function save(): Promise<void> {
                             type="file"
                             accept="image/*"
                             capture="environment"
-                            class="block w-full text-sm text-muted file:mr-3 file:rounded-md file:border-0 file:bg-elevated file:px-3 file:py-1.5 file:text-sm file:text-default"
+                            class="block w-full text-sm text-hana-soft file:mr-3 file:rounded-md file:border-0 file:bg-elevated file:px-3 file:py-1.5 file:text-sm file:text-default"
                             @change="onPhoto"
                         />
                         <img v-if="photoDataUrl" :src="photoDataUrl" alt="" class="max-h-32 rounded-md" />
