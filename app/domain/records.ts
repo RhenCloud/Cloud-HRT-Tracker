@@ -19,10 +19,14 @@
  * browser profile itself.
  */
 
-import { Route, Ester, type DoseEventExtras } from '../pk/vendor/types';
+import { Route, Ester, type DoseEvent } from './logic';
 
 export { Route, Ester };
-export type { DoseEventExtras };
+
+// The extras bag is the DOMAIN's superset keyed by the domain ExtraKey —
+// patchWearH exists only there, and the dose form must be able to write it.
+// The vendor adapter reads the same string keys, so one bag serves both engines.
+export type DoseEventExtras = DoseEvent['extras'];
 
 /** Categories are serialized — they must stay stable forever. */
 export type RecordCategory =
@@ -60,7 +64,7 @@ export interface DosePayload {
     ester: Ester;
     /** Body weight at time of administration, kg. */
     weightKG: number;
-    extras: DoseEventExtras;
+    extras: Partial<DoseEventExtras>;
 }
 
 export type DoseRecord = HanaRecord<'dose', DosePayload>;

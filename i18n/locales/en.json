@@ -30,7 +30,7 @@
             "EN": "Estradiol enanthate",
             "EU": "Estradiol undecylate",
             "CPA": "Cyproterone acetate",
-            "BICA": "Bicalutamide"
+            "BICAL": "Bicalutamide"
         },
         "amount": "Dose",
         "amountHint": "Milligrams of the compound, not estradiol-equivalent",
