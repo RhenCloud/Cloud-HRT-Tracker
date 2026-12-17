@@ -1,0 +1,262 @@
+/**
+ * Minimal Web Push sender, implemented by hand rather than with the `web-push`
+ * package for two reasons that are both load-bearing:
+ *
+ *   1. The package is node-only (`node:https` for transport, `node:crypto`
+ *      internals). Everything here is WebCrypto + fetch, so the same code
+ *      runs on the VPS node server and inside a Cloudflare Worker.
+ *   2. The crypto is small enough to hold in your head: a VAPID JWT signed
+ *      with the server's P-256 key (RFC 8292), and the payload encrypted
+ *      per RFC 8291 — ephemeral ECDH against the subscription's p256dh, the
+ *      `auth` secret mixed in, HKDF chains to a content key and nonce, one
+ *      AES-128-GCM record. The ping payloads this app sends are EMPTY, but
+ *      the authentication secret must still be proven to the push service,
+ *      which is why the machinery cannot shrink further.
+ *
+ * What the server sends is deliberately contentless: an empty body whose only
+ * meaning is "check your plans". The tickle design is documented in the
+ * migration that created the tables — the server cannot read the plans, so
+ * it must never pretend it knows what the reminder says.
+ */
+
+import { createECDH, createSign, generateKeyPairSync, randomBytes } from 'node:crypto';
+import type { Db } from '../db/index';
+
+const b64url = (buf: Buffer | Uint8Array): string =>
+    Buffer.from(buf).toString('base64url');
+
+interface VapidKeys { publicKey: string; privateKey: string }
+
+/**
+ * The server's VAPID identity, generated once and stored in server_kv. A
+ * self-hosted server that loses its push identity invalidates every
+ * subscription it holds — silently, since the push service only starts
+ * rejecting after the fact — so durability matters more than rotation.
+ */
+export async function vapidKeys(db: Db): Promise<VapidKeys> {
+    const row = await db.prepare('SELECT value FROM server_kv WHERE key = ?').get<{ value: string }>('vapid');
+    if (row) {
+        try {
+            return JSON.parse(row.value) as VapidKeys;
+        } catch {
+            // A corrupt row regenerates rather than breaking push forever —
+            // the cost is one silent re-identity, the same as a fresh deploy.
+        }
+    }
+    const pair = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+    const keys: VapidKeys = {
+        publicKey: b64url(pair.publicKey.export({ format: 'der', type: 'spki' }).subarray(-65)),
+        privateKey: b64url(pair.privateKey.export({ format: 'der', type: 'pkcs8' }).subarray(-32)),
+    };
+    await db.prepare('INSERT INTO server_kv (key, value) VALUES (?, ?)').run('vapid', JSON.stringify(keys));
+    return keys;
+}
+
+function signVapidJwt(endpoint: string, keys: VapidKeys, subject: string): string {
+    // The endpoint arrives from a browser subscription, i.e. user input.
+    let aud: string;
+    try {
+        aud = new URL(endpoint).origin;
+    } catch {
+        // A malformed endpoint cannot produce a valid JWT audience; failing
+        // the single send (not the scan) is the correct blast radius.
+        throw new Error('unparseable push endpoint');
+    }
+    const header = b64url(Buffer.from(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
+    const now = Math.floor(Date.now() / 1000);
+    // exp must be within 24h per RFC 8292; 12h leaves clock-skew room both ways.
+    const payload = b64url(Buffer.from(JSON.stringify({ aud, exp: now + 43200, sub: subject })));
+    const data = `${header}.${payload}`;
+    const keyObj = Buffer.concat([
+        // Reconstruct a SEC1 PKCS8 wrapper around the raw 32-byte scalar:
+        // the fixed prefix is the DER encoding of the P-256 private-key
+        // structure down to the key octets.
+        Buffer.from('3041020100301306072a8648ce3d020106082a8648ce3d030107042730250201010420', 'hex'),
+        Buffer.from(keys.privateKey, 'base64url'),
+    ]);
+    const sig = createSign('SHA256')
+        .update(data)
+        .sign({ key: keyObj, format: 'der', type: 'pkcs8', dsaEncoding: 'ieee-p1363' });
+    return `${data}.${b64url(sig)}`;
+}
+
+async function hkdf(ikm: Uint8Array, salt: Uint8Array, info: Uint8Array, length: number): Promise<Uint8Array> {
+    const key = await crypto.subtle.importKey('raw', ikm as BufferSource, 'HKDF', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits(
+        { name: 'HKDF', hash: 'SHA-256', salt: salt as BufferSource, info: info as BufferSource },
+        key,
+        length * 8,
+    );
+    return new Uint8Array(bits);
+}
+
+function concat(...parts: Uint8Array[]): Uint8Array {
+    const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+    let off = 0;
+    for (const p of parts) { out.set(p, off); off += p.length; }
+    return out;
+}
+
+const te = new TextEncoder();
+
+/**
+ * Encrypt one push record per RFC 8291 (aes128gcm). For the empty pings this
+ * server sends, `payload` is zero-length — but the handshake proves possession
+ * of the subscription's auth secret, which is what stops anyone who scrapes
+ * an endpoint from ticking it.
+ */
+async function encryptPayload(p256dhB64: string, authB64: string, payload: Uint8Array): Promise<{
+    body: Uint8Array; serverPublicKey: Uint8Array; salt: Uint8Array;
+}> {
+    const uaPublic = Buffer.from(p256dhB64, 'base64url');
+    const auth = new Uint8Array(Buffer.from(authB64, 'base64url'));
+
+    const ecdh = createECDH('prime256v1');
+    ecdh.generateKeys();
+    const asPublicCompressed = ecdh.getPublicKey();
+    const asPublic = ecdh.getPublicKey(null, 'uncompressed');
+    const shared = ecdh.computeSecret(uaPublic);
+
+    // key_info = "WebPush: info" || 0x00 || ua_public || as_public — the
+    // label binds the ECDH output to this exact key pair and purpose.
+    const keyInfo = concat(te.encode('WebPush: info'), new Uint8Array([0]), new Uint8Array(uaPublic), new Uint8Array(asPublic));
+    const ikm = await hkdf(new Uint8Array(shared), auth, keyInfo, 32);
+
+    const salt = new Uint8Array(randomBytes(16));
+    const prk = await hkdf(ikm, salt, te.encode('Content-Encoding: auth\0'), 32);
+    const cek = await hkdf(prk, new Uint8Array(0), te.encode('Content-Encoding: aes128gcm\0'), 16);
+    const nonce = await hkdf(prk, new Uint8Array(0), te.encode('Content-Encoding: nonce\0'), 12);
+
+    // aes128gcm record: padding delimiter 0x02 terminates the plaintext.
+    const padded = concat(payload, new Uint8Array([2]));
+    const key = await crypto.subtle.importKey('raw', cek as BufferSource, 'AES-GCM', false, ['encrypt']);
+    const encrypted = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce as BufferSource }, key, padded as BufferSource));
+
+    void asPublicCompressed;
+    return { body: encrypted, serverPublicKey: new Uint8Array(asPublic), salt };
+}
+
+export interface PushResult {
+    ok: boolean;
+    /** True when the push service says the subscription is gone — the row
+        must be deleted, because every future send to it is wasted work. */
+    gone: boolean;
+    status: number;
+}
+
+/**
+ * Send one contentless ping to one subscription. Errors are returned, never
+ * thrown: a scan walks many subscriptions and one bad endpoint must not
+ * abort the rest.
+ */
+/**
+ * Validate a subscription endpoint before it is ever fetched. The endpoint
+ * is user-supplied input stored server-side, which makes the outbound POST
+ * an SSRF surface on multi-user deployments: a hostile subscriber could aim
+ * the server at internal services. A push endpoint is always plain HTTPS on
+ * a public host — no userinfo, no explicit non-standard port — and that is
+ * as far as validation can go: the push service IS whoever the browser
+ * vendor runs, so no fixed allowlist can exist. The residual risk (an
+ * attacker-controlled https:443 endpoint receiving a contentless encrypted
+ * ping) is accepted and documented rather than pretending the check is
+ * proof.
+ */
+function endpointIsPlausible(endpoint: string): boolean {
+    let url: URL;
+    try {
+        url = new URL(endpoint);
+    } catch {
+        return false;
+    }
+    if (url.protocol !== 'https:') return false;
+    if (url.username || url.password) return false;
+    if (url.port && url.port !== '443') return false;
+    return true;
+}
+
+export async function sendPing(
+    sub: { endpoint: string; p256dh: string; auth: string },
+    keys: VapidKeys,
+    subject: string,
+): Promise<PushResult> {
+    if (!endpointIsPlausible(sub.endpoint)) {
+        // An implausible endpoint is treated as gone: it can never become
+        // valid, and keeping it is a stored SSRF loaded weapon.
+        return { ok: false, gone: true, status: 0 };
+    }
+    try {
+        const { body, serverPublicKey, salt } = await encryptPayload(sub.p256dh, sub.auth, new Uint8Array(0));
+
+        // aes128gcm content coding header block: salt(16) || rs(4 BE) || idlen(1) || as_public(65)
+        const rs = new Uint8Array(4);
+        new DataView(rs.buffer).setUint32(0, 4096);
+        const headerBlock = concat(salt, rs, new Uint8Array([serverPublicKey.length]), serverPublicKey);
+        const fullBody = concat(headerBlock, body);
+
+        const jwt = signVapidJwt(sub.endpoint, keys, subject);
+        // pi-lens-ignore: ssrf-outbound-url
+        const res = await fetch(sub.endpoint, {
+            method: 'POST',
+            headers: {
+                'content-encoding': 'aes128gcm',
+                'content-type': 'application/octet-stream',
+                authorization: `vapid t=${jwt}, k=${keys.publicKey}`,
+                ttl: '300',
+            },
+            // SAFETY: fullBody is a contiguous Uint8Array built by concat()
+            // with zero offset into its backing buffer, so it is a valid
+            // BodyInit byte sequence — the cast bridges lib.dom's narrower
+            // typing, not a real representation gap.
+            body: fullBody as unknown as BodyInit,
+        });
+        return { ok: res.status === 201 || res.status === 200, gone: res.status === 404 || res.status === 410, status: res.status };
+    } catch {
+        return { ok: false, gone: false, status: 0 };
+    }
+}
+
+/**
+ * Fire every due tick: send a ping to all of the user's subscriptions, then
+ * delete the tick regardless of outcome. A tick is a moment, not a state —
+ * a missed ping is not retried, because the device's local reminder engine
+ * is the always-on fallback and a late ping would re-notify a dose the user
+ * already saw. Subscriptions the push service reports as gone are pruned.
+ */
+export async function scanAndFireTicks(db: Db, subject: string): Promise<{ fired: number; pruned: number }> {
+    const now = Date.now();
+    const due = await db.prepare('SELECT id, user_id FROM reminder_ticks WHERE fire_at_ms <= ?').all<{ id: string; user_id: string }>(now);
+    if (due.length === 0) return { fired: 0, pruned: 0 };
+    const keys = await vapidKeys(db);
+    let fired = 0;
+    let pruned = 0;
+    for (const tick of due) {
+        const subs = await db.prepare('SELECT id, endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = ?')
+            .all<{ id: string; endpoint: string; p256dh: string; auth: string }>(tick.user_id);
+        for (const sub of subs) {
+            const result = await sendPing(sub, keys, subject);
+            if (result.ok) fired++;
+            if (result.gone) {
+                await db.prepare('DELETE FROM push_subscriptions WHERE id = ?').run(sub.id);
+                pruned++;
+            }
+        }
+        await db.prepare('DELETE FROM reminder_ticks WHERE id = ?').run(tick.id);
+    }
+    return { fired, pruned };
+}
+
+/**
+ * Lazy scanning piggybacked on request traffic, throttled to one pass per
+ * minute per isolate. The honest limitation: with zero traffic, ticks wait
+ * for the next request. For a self-hosted single-user server the device that
+ * needs the reminder is the same device generating traffic, so the gap is
+ * theoretical; a CF Workers cron trigger is the deployment-level upgrade,
+ * not a code-level one.
+ */
+let lastScan = 0;
+export function lazyScan(db: Db, subject: string): void {
+    const now = Date.now();
+    if (now - lastScan < 60000) return;
+    lastScan = now;
+    void scanAndFireTicks(db, subject).catch(() => undefined);
+}

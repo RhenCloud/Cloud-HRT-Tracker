@@ -53,6 +53,41 @@ const hrtMode = computed({
     get: () => settings.value.hrtMode,
     set: (v: 'transfem' | 'transmasc') => { void saveSettings({ hrtMode: v }); },
 });
+
+/* — Server-tickle push reminders —
+   The toggle is deliberately honest about the trade before anyone flips it:
+   enabling push means the server learns THAT you have reminders and WHEN
+   they fire (never what they are for). That metadata is the irreducible
+   price of notifications when the app is closed, and the user is the only
+   one who can decide it is worth paying. */
+const { supported: pushSupported, subscribe, unsubscribe } = usePush();
+const pushBusy = ref(false);
+
+const pushEnabled = computed({
+    get: () => settings.value.pushEnabled,
+    set: (v: boolean) => {
+        void (async () => {
+            pushBusy.value = true;
+            try {
+                if (v) {
+                    // Notification.permission is the browser-level gate; push
+                    // without it is a subscription that can never surface.
+                    if ('Notification' in window && Notification.permission === 'default') {
+                        await Notification.requestPermission();
+                    }
+                    const ok = await subscribe();
+                    if (!ok) return; // leave the toggle off — subscribing failed
+                    await saveSettings({ pushEnabled: true });
+                } else {
+                    await unsubscribe();
+                    await saveSettings({ pushEnabled: false });
+                }
+            } finally {
+                pushBusy.value = false;
+            }
+        })();
+    },
+});
 </script>
 
 <template>
@@ -85,6 +120,9 @@ const hrtMode = computed({
             </UFormField>
             <UFormField :label="t('settings.hrtMode')">
                 <USelect v-model="hrtMode" :items="hrtModeOptions" value-key="value" class="w-full max-w-60" />
+            </UFormField>
+            <UFormField v-if="pushSupported" :label="t('settings.push')" :help="t('settings.pushHint')">
+                <USwitch v-model="pushEnabled" :disabled="pushBusy" />
             </UFormField>
         </section>
 

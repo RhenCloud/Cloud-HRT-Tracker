@@ -16,8 +16,33 @@ const route = useRoute();
 // Boot the data layer and the reminder tick for as long as the app is open.
 // Both are inert on the server render — records guard on import.meta.client
 // and the reminder engine only sets its timer in onMounted.
-useRecords();
-useReminders();
+const { plans, doses, settings } = useRecords();
+const { syncTicks } = useReminders();
+
+// Push lifecycle housekeeping, all client-only and failure-tolerant:
+//   - on start, re-register the service worker (an expired browser
+//     subscription gets re-created on next use; the server prunes dead
+//     endpoints at the first failed ping),
+//   - re-upload the bare trigger times whenever plans or doses change —
+//     debounced, because a sync pull can touch dozens of records at once,
+//   - listen for the worker's resubscribe plea after a pushsubscriptionchange.
+if (import.meta.client) {
+    let tickTimer: ReturnType<typeof setTimeout> | null = null;
+    watch([plans, doses], () => {
+        if (!settings.value.pushEnabled) return;
+        if (tickTimer) clearTimeout(tickTimer);
+        tickTimer = setTimeout(() => void syncTicks(), 2000);
+    }, { deep: false });
+
+    onMounted(() => {
+        void navigator.serviceWorker?.register('/sw.js').catch(() => undefined);
+        navigator.serviceWorker?.addEventListener('message', (event) => {
+            if ((event.data as { type?: string })?.type === 'hana-resubscribe' && settings.value.pushEnabled) {
+                void usePush().subscribe();
+            }
+        });
+    });
+}
 
 const primaryTabs = computed(() => [
     { to: '/', label: t('nav.home'), icon: 'i-lucide-home' },

@@ -174,6 +174,14 @@ export interface SettingsPayload {
     calibrationMethod: 'off' | 'mipd' | 'ekf' | 'ou_kalman';
     calibrationHistory: 'forward' | 'retrospective';
     timezone: string;
+    /**
+     * Whether this device uploads bare trigger times for the server-tickle
+     * push path. Synced like every other setting on purpose: push is a
+     * property of the USER's intent, not of one device — the per-device part
+     * (the actual browser subscription) lives outside the encrypted record
+     * and is re-negotiated locally on each device.
+     */
+    pushEnabled: boolean;
 }
 
 export type ScalarRecord = HanaRecord<'scalar', SettingsPayload>;

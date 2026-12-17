@@ -205,7 +205,9 @@
     "appearance": "Appearance",
     "body": "Body",
     "privacy": "Privacy",
-    "privacyText": "Your records live only in this device's browser. Cloud sync is optional and encrypted before transmission — the server stores ciphertext. An API key minted with the decrypt scope can read your data; revoking it destroys its decryption path. See docs/encryption-architecture.md."
+    "privacyText": "Your records live only in this device's browser. Cloud sync is optional and encrypted before transmission — the server stores ciphertext. An API key minted with the decrypt scope can read your data; revoking it destroys its decryption path. See docs/encryption-architecture.md.",
+    "push": "Reminders when the app is closed",
+    "pushHint": "When enabled, the server stores only your future reminder times — never what they are for — and sends an empty ping when one arrives; your device decides what the notification says. The server does learn that you have reminders and when, which is the irreducible price."
   },
   "common": {
     "save": "Save",

@@ -105,6 +105,33 @@ the model to reach. Every data-bearing answer carries the safety note:
 figures derived from records are population-model estimates, not
 measurements, and never dosing advice.
 
+## Push reminders — the server-tickle design
+
+Reminders work even when the app is closed, without the server ever
+knowing what a reminder is about. The design is dictated by the
+encryption model: plans are ciphertext server-side, so a content-aware
+push scheduler is architecturally impossible. Instead:
+
+1. The client uploads **bare trigger timestamps** (`PUT /api/push/ticks`)
+   — never what they are for.
+2. When a timestamp arrives, the server sends a **contentless ping** to
+   every subscribed device (Web Push, VAPID; the server's push identity
+   is generated once into `server_kv`).
+3. The device-side service worker (`public/sw.js`) reads the local
+   plaintext record store, decides what the notification says, and
+   deduplicates against the in-tab reminder engine through a shared
+   IndexedDB ledger.
+
+What the server learns: that you have reminders at all, their times,
+and your push endpoint — never compounds, doses, or cadences. The
+toggle in settings states this price before anyone pays it.
+
+The node-server preset scans due ticks on a 60s interval
+(`server/plugins/pushScan.ts`) plus lazily on incoming traffic. On
+Cloudflare Workers scanning is lazy-only — with zero traffic, ticks wait
+for the next request; a Workers cron trigger hitting any route is the
+deployment-level upgrade.
+
 ## License
 
 GPL-3.0-or-later. Vendored components under `app/pk/vendor/` are MIT —

@@ -53,6 +53,9 @@ export default defineNuxtConfig({
     hana: {
       dbFile: process.env.HANA_DB_FILE || '.data/hana.db',
     },
+    // VAPID "sub" claim — the push service's way to reach the operator when
+    // the server misbehaves. RFC 8292 wants a mailto: or https: contact.
+    vapidSubject: process.env.VAPID_SUBJECT || 'mailto:admin@localhost',
   },
   vite: {
     // legacy/ is reference-only source and must never be pulled into the graph.

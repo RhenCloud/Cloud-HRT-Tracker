@@ -27,6 +27,7 @@ export const DEFAULT_SETTINGS: SettingsPayload = {
     calibrationMethod: 'off',
     calibrationHistory: 'retrospective',
     timezone: typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : 'UTC',
+    pushEnabled: false,
 };
 
 const doses = ref<DoseRecord[]>([]);
