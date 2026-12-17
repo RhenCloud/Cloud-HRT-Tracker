@@ -22,6 +22,8 @@ import { resolveAuth } from '../utils/apiAuth';
 import { resolveDek } from '../utils/apiAuth';
 import { decryptRow } from '../utils/mcpData';
 import { useDb } from '../utils/db';
+import { runSimulation, interpolateConcentration_E2 } from '../../app/domain/logic';
+import type { DoseEvent } from '../../app/domain/logic';
 
 const SERVER_NAME = 'hana-tracker';
 const SERVER_VERSION = '0.1.0';
@@ -97,6 +99,28 @@ const TOOLS = [
             },
         },
         scope: 'read:journals' as const,
+    },
+    {
+        name: 'hana_predict_levels',
+        title: 'Predict hormone levels',
+        description:
+            'Simulated estradiol (or testosterone) concentration from the logged doses, ' +
+            'using the built-in pharmacokinetic engine. Reports the level now and at a few ' +
+            'horizons. IMPORTANT: this is the UNCALIBRATED population model — if the user ' +
+            'has calibration enabled in the app, what they see on their chart will differ, ' +
+            'usually for good reason. The numbers here are the estimate before personal ' +
+            'correction. Never present them as measurements. ' +
+            SAFETY_NOTE,
+        inputSchema: {
+            type: 'object',
+            properties: {
+                horizonHours: {
+                    type: 'number',
+                    description: 'How far ahead to project, in hours (default 72, maximum 720).',
+                },
+            },
+        },
+        scope: 'read:curves' as const,
     },
     {
         name: 'hana_read_plans',
@@ -303,6 +327,82 @@ async function callTool(
                 calibrationMethod: row.calibration_method,
                 calibrationHistory,
                 updatedAtH: row.updated_at,
+            },
+        }, null, 2));
+    }
+
+    if (tool.name === 'hana_predict_levels') {
+        // Everything the simulation needs is in the dose log: decrypt it all
+        // (no limit — the grid needs the full history, and a decade of daily
+        // records is small), hand the engine the account weight, and sample
+        // its curve at the horizons that answer "where am I, where am I
+        // headed".
+        const doseRows = await db.prepare(
+            'SELECT id, taken_at, category, payload_encrypted, updated_at FROM records WHERE user_id = ? AND category = ? ORDER BY taken_at ASC',
+        ).all<Parameters<typeof decryptRow>[1]>(auth.userId, 'dose');
+        const events: DoseEvent[] = [];
+        for (const row of doseRows) {
+            const rec = await decryptRow(dek, row);
+            if (!rec || typeof rec.payload !== 'object' || rec.payload === null) continue;
+            const p = rec.payload as {
+                route?: DoseEvent['route'];
+                timeH?: number;
+                doseMG?: number;
+                ester?: DoseEvent['ester'];
+                extras?: DoseEvent['extras'];
+            };
+            if (typeof p.timeH !== 'number' || typeof p.doseMG !== 'number' || !p.route || !p.ester) continue;
+            events.push({
+                id: rec.id,
+                route: p.route,
+                timeH: p.timeH,
+                doseMG: p.doseMG,
+                ester: p.ester,
+                extras: p.extras ?? {},
+            });
+        }
+        if (events.length === 0) {
+            return toolText('No doses logged yet — there is nothing to simulate.');
+        }
+        const settingsRow = await db.prepare(
+            'SELECT body_weight_kg, hrt_mode, calibration_method FROM user_settings WHERE user_id = ?',
+        ).get<{ body_weight_kg: number | null; hrt_mode: string | null; calibration_method: string | null }>(auth.userId);
+        // The client's default when no weight is set is 60 kg — the same
+        // fallback lives here because a missing row must not mean a missing
+        // answer, and the number is reported so the model can flag it.
+        const weight = settingsRow?.body_weight_kg ?? 60;
+        const weightIsDefault = settingsRow?.body_weight_kg == null;
+        const sim = runSimulation(events, weight);
+        if (!sim) return toolText('The simulation produced no curve — the dose log may contain only unmodelled compounds.');
+
+        const nowH = Date.now() / 3_600_000;
+        const horizon = Math.min(Math.max(Number(args.horizonHours) || 72, 1), 720);
+        const sample = (t: number) => {
+            const v = interpolateConcentration_E2(sim, t);
+            return v === null ? null : Math.round(v * 10) / 10;
+        };
+        return toolText(JSON.stringify({
+            note:
+                'UNCALIBRATED population-model estimate, pg/mL estradiol. ' +
+                (settingsRow?.calibration_method && settingsRow.calibration_method !== 'off'
+                    ? `The user has '${settingsRow.calibration_method}' calibration enabled in the app — their chart applies a personal correction this answer does not. `
+                    : '') +
+                'Timestamps are unix hours. ' + SAFETY_NOTE,
+            engine: 'built-in (uncalibrated)',
+            bodyWeightKg: weight,
+            weightIsDefault,
+            doseCount: events.length,
+            samples: {
+                nowH: Math.round(nowH * 100) / 100,
+                now_pgMl: sample(nowH),
+                in24h_pgMl: sample(nowH + 24),
+                horizonH: horizon,
+                atHorizon_pgMl: sample(nowH + horizon),
+            },
+            window: {
+                firstDoseH: events[0]!.timeH,
+                lastDoseH: events[events.length - 1]!.timeH,
+                gridEndH: sim.timeH[sim.timeH.length - 1],
             },
         }, null, 2));
     }
