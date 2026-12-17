@@ -76,6 +76,36 @@ const iconFor = (kind: TimelineRow['kind']): string =>
 const confirmDelete = ref<string | null>(null);
 const zoomedPhoto = ref<string | null>(null);
 
+/**
+ * Progressive disclosure: only the first few day-groups mount, and a
+ * sentinel at the bottom extends the window as it enters view. The
+ * alternative — full virtualization — is machinery for a problem this app
+ * does not have: a decade of daily records is a few thousand rows, but each
+ * row can carry an inline photo, and it is the photos that make unbounded
+ * mounting expensive, not the text. Windowing the groups costs thirty
+ * lines; virtualizing the rows costs a library.
+ */
+const INITIAL_GROUPS = 5;
+const visibleGroupCount = ref(INITIAL_GROUPS);
+const visibleGroups = computed<DayGroup[]>(() => groups.value.slice(0, visibleGroupCount.value));
+const hasMoreGroups = computed(() => visibleGroupCount.value < groups.value.length);
+
+const sentinel = ref<HTMLElement | null>(null);
+let observer: IntersectionObserver | null = null;
+onMounted(() => {
+    observer = new IntersectionObserver((entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+            visibleGroupCount.value += 10;
+        }
+    }, { rootMargin: '400px' });
+    if (sentinel.value) observer.observe(sentinel.value);
+});
+watch(sentinel, (el, old) => {
+    if (old) observer?.unobserve(old);
+    if (el) observer?.observe(el);
+});
+onBeforeUnmount(() => observer?.disconnect());
+
 /** The photo rides inside the lab payload — typed narrow here because the
     timeline row union does not carry the payload type param. */
 function photoOf(row: TimelineRow): string | null {
@@ -96,7 +126,7 @@ async function doDelete(id: string): Promise<void> {
 
         <p v-if="rows.length === 0" class="text-sm text-hana-soft">{{ t('history.empty') }}</p>
 
-        <section v-for="group in groups" :key="group.key">
+        <section v-for="group in visibleGroups" :key="group.key">
             <h2 class="mb-2 text-sm font-medium text-hana-soft">{{ group.label }}</h2>
             <div class="flex flex-col gap-1">
                 <div
@@ -127,6 +157,12 @@ async function doDelete(id: string): Promise<void> {
                 </div>
             </div>
         </section>
+
+        <!-- The sentinel is the load-more trigger — visible only while
+             more groups exist, and observed from mount. -->
+        <div v-if="hasMoreGroups" ref="sentinel" class="py-2 text-center text-xs text-hana-soft">
+            …
+        </div>
 
         <UModal :open="zoomedPhoto !== null" @update:open="(v: boolean) => !v && (zoomedPhoto = null)">
             <template #body>

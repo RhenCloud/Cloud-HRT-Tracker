@@ -37,6 +37,12 @@ export default defineNuxtConfig({
   },
   nitro: {
     preset: process.env.NITRO_PRESET ?? 'node-server',
+    // Pre-compressed .br/.gz siblings for every public asset at build time.
+    // The main entry chunk is ~390 KiB of JavaScript — at brotli ratios that
+    // is ~110 KiB on the wire, and on a self-hosted instance the first visit
+    // is the whole first impression. Serving is automatic: nitro's asset
+    // handler negotiates Content-Encoding when the sibling files exist.
+    compressPublicAssets: true,
   },
   runtimeConfig: {
     // Server-only. The node preset reads HANA_DB_FILE for the sqlite file
