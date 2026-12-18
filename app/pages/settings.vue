@@ -88,6 +88,56 @@ const pushEnabled = computed({
         })();
     },
 });
+
+/* — App lock —
+   Honest about its ceiling in the help text: this is a screen-privacy
+   boundary against casual physical access, NOT encryption. The PIN hash
+   is local-only and never syncs, because the lock is a property of this
+   physical device, not of the user's intent across devices. */
+const lockEnabled = ref(false);
+const lockPin = ref('');
+const lockPinConfirm = ref('');
+const lockError = ref<string | null>(null);
+const lockBusy = ref(false);
+
+onMounted(() => {
+    lockEnabled.value = appLock.isEnabled();
+});
+
+async function enableLock(): Promise<void> {
+    lockError.value = null;
+    if (lockPin.value.length < 4) {
+        lockError.value = t('settings.lockTooShort');
+        return;
+    }
+    if (lockPin.value !== lockPinConfirm.value) {
+        lockError.value = t('settings.lockMismatch');
+        return;
+    }
+    lockBusy.value = true;
+    try {
+        await appLock.setPin(lockPin.value);
+        appLock.touch(5); // the owner just set it — they are not an intruder
+        lockEnabled.value = true;
+        lockPin.value = '';
+        lockPinConfirm.value = '';
+    } finally {
+        lockBusy.value = false;
+    }
+}
+
+async function disableLock(): Promise<void> {
+    lockError.value = null;
+    // Disabling requires the PIN — otherwise anyone holding the unlocked
+    // device could simply turn the lock off, which would make it decoration.
+    if (!(await appLock.verifyPin(lockPin.value))) {
+        lockError.value = t('lock.wrongPin');
+        return;
+    }
+    appLock.disable();
+    lockEnabled.value = false;
+    lockPin.value = '';
+}
 </script>
 
 <template>
@@ -124,6 +174,40 @@ const pushEnabled = computed({
             <UFormField v-if="pushSupported" :label="t('settings.push')" :help="t('settings.pushHint')">
                 <USwitch v-model="pushEnabled" :disabled="pushBusy" />
             </UFormField>
+        </section>
+
+        <section class="flex flex-col gap-3 rounded-hana-card border border-hana-soft bg-hana-low p-5">
+            <h2 class="text-sm font-medium text-hana-soft">{{ t('settings.lock') }}</h2>
+            <p class="text-xs leading-relaxed text-hana-muted">{{ t('settings.lockHint') }}</p>
+
+            <template v-if="!lockEnabled">
+                <UFormField :label="t('settings.lockNewPin')">
+                    <input v-model="lockPin" type="password" inputmode="numeric" autocomplete="off"
+                        class="w-full max-w-48 rounded-md border border-hana-soft bg-hana-bg px-3 py-1.5 text-sm">
+                </UFormField>
+                <UFormField :label="t('settings.lockConfirmPin')">
+                    <input v-model="lockPinConfirm" type="password" inputmode="numeric" autocomplete="off"
+                        class="w-full max-w-48 rounded-md border border-hana-soft bg-hana-bg px-3 py-1.5 text-sm">
+                </UFormField>
+                <div>
+                    <UButton size="sm" :disabled="lockBusy || !lockPin" @click="enableLock">
+                        {{ t('settings.lockEnable') }}
+                    </UButton>
+                </div>
+            </template>
+            <template v-else>
+                <p class="text-sm">{{ t('settings.lockOn') }}</p>
+                <UFormField :label="t('settings.lockPinToDisable')">
+                    <input v-model="lockPin" type="password" inputmode="numeric" autocomplete="off"
+                        class="w-full max-w-48 rounded-md border border-hana-soft bg-hana-bg px-3 py-1.5 text-sm">
+                </UFormField>
+                <div>
+                    <UButton size="sm" variant="outline" :disabled="lockBusy || !lockPin" @click="disableLock">
+                        {{ t('settings.lockDisable') }}
+                    </UButton>
+                </div>
+            </template>
+            <p v-if="lockError" class="text-xs text-red-500">{{ lockError }}</p>
         </section>
 
         <section class="flex flex-col gap-2 rounded-hana-card border border-hana-soft bg-hana-low p-5">

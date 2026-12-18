@@ -207,7 +207,17 @@
     "privacy": "Privacy",
     "privacyText": "Your records live only in this device's browser. Cloud sync is optional and encrypted before transmission — the server stores ciphertext. An API key minted with the decrypt scope can read your data; revoking it destroys its decryption path. See docs/encryption-architecture.md.",
     "push": "Reminders when the app is closed",
-    "pushHint": "When enabled, the server stores only your future reminder times — never what they are for — and sends an empty ping when one arrives; your device decides what the notification says. The server does learn that you have reminders and when, which is the irreducible price."
+    "pushHint": "When enabled, the server stores only your future reminder times — never what they are for — and sends an empty ping when one arrives; your device decides what the notification says. The server does learn that you have reminders and when, which is the irreducible price.",
+    "lock": "App lock",
+    "lockHint": "A screen-privacy boundary: keeps casual physical access out of an unlocked device. This is NOT encryption — local data is stored in plaintext and anyone technical can read it with developer tools. The lock covers the interface only.",
+    "lockNewPin": "New PIN (4+ digits)",
+    "lockConfirmPin": "Confirm PIN",
+    "lockEnable": "Enable app lock",
+    "lockOn": "App lock is on — locks automatically after 5 minutes idle.",
+    "lockPinToDisable": "Enter PIN to disable",
+    "lockDisable": "Disable app lock",
+    "lockTooShort": "PIN must be at least 4 digits.",
+    "lockMismatch": "PINs do not match."
   },
   "common": {
     "save": "Save",
@@ -316,5 +326,13 @@
     "plansHint": "Schedules, cycles and quick templates",
     "settingsHint": "Language, theme, weight, privacy",
     "accountHint": "Sign in, sync, export, delete"
+  },
+  "lock": {
+    "pinPlaceholder": "Enter PIN",
+    "wrongPin": "Incorrect PIN.",
+    "unlock": "Unlock",
+    "forgotPin": "Forgot PIN?",
+    "wipeWarning": "There is no PIN recovery — it encrypts nothing and gates only the screen. The only way forward is wiping this device's data and re-syncing. Data already synced to the cloud returns when you sign back in; data never synced is permanently lost.",
+    "wipeConfirm": "Wipe device data and reset"
   }
 }

@@ -89,6 +89,44 @@ const mobileTabs = computed(() => [
 
 const isActive = (to: string) =>
     to === '/' ? route.path === '/' : route.path.startsWith(to);
+
+/* — App lock: a screen-privacy boundary, wired here because the lock
+     covers the whole app, not any one page. See utils/appLock.ts for what
+     this does and — more importantly — does not protect. — */
+const locked = ref(false);
+
+if (import.meta.client) {
+    const LOCK_TIMEOUT_MINUTES = 5;
+
+    const refreshLockState = () => {
+        try {
+            locked.value = appLock.isEnabled() && appLock.isLocked();
+        } catch {
+            locked.value = false; // corrupted localStorage must never lock the user OUT
+        }
+    };
+
+    onMounted(() => {
+        refreshLockState();
+        if (!appLock.isEnabled()) return;
+
+        // Activity arms the timer; the deadline lives in localStorage so a
+        // reload does not reset the clock — a lock that forgets itself on
+        // refresh is not a lock.
+        const arm = () => {
+            if (!locked.value) appLock.touch(LOCK_TIMEOUT_MINUTES);
+        };
+        for (const eventName of ['pointerdown', 'keydown'] as const) {
+            window.addEventListener(eventName, arm, { passive: true });
+        }
+
+        // Re-check on a slow tick and on visibility return — the deadline is
+        // wall-clock, so a laptop closed for an hour is locked when reopened.
+        const interval = setInterval(refreshLockState, 10000);
+        document.addEventListener('visibilitychange', refreshLockState);
+        onBeforeUnmount(() => clearInterval(interval));
+    });
+}
 </script>
 
 <template>
@@ -165,5 +203,6 @@ const isActive = (to: string) =>
                 <span>{{ tab.label }}</span>
             </NuxtLink>
         </nav>
+        <AppLockScreen v-if="locked" @unlocked="locked = false" />
     </div>
 </template>
