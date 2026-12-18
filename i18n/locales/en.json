@@ -258,7 +258,14 @@
     "dangerZone": "Danger zone",
     "deleteAccount": "Delete account",
     "deleteConfirm": "This permanently deletes the account and all cloud records (the copy on this device is unaffected). Confirm with your password:",
-    "deleted": "Account deleted"
+    "deleted": "Account deleted",
+    "importData": "Import data",
+    "importHint": "Accepts this app's JSON full export and CSV exports. JSON merges per record (newer wins); every CSV row becomes a fresh record.",
+    "importChoose": "Choose file…",
+    "importPreview": "Recognized as {format}: {valid}/{total} rows valid.",
+    "importCsvDupes": "CSV rows carry no record identity — importing the same file twice duplicates everything.",
+    "importConfirm": "Import",
+    "importDone": "Import complete: {inserted} inserted, {overwritten} overwritten, {skipped} existing skipped."
   },
   "share": {
     "title": "Shared concentration curve",

@@ -258,7 +258,14 @@
     "dangerZone": "危险操作",
     "deleteAccount": "删除账号",
     "deleteConfirm": "这将永久删除服务器上的账号与全部云端记录（本设备上的副本不受影响）。输入密码确认：",
-    "deleted": "账号已删除"
+    "deleted": "账号已删除",
+    "importData": "导入数据",
+    "importHint": "支持本应用的 JSON 全量导出与 CSV 导出。JSON 按记录合并（较新者胜）；CSV 每行都会成为新记录。",
+    "importChoose": "选择文件…",
+    "importPreview": "识别为 {format}：{valid}/{total} 行有效。",
+    "importCsvDupes": "CSV 行没有记录标识——重复导入同一文件会产生重复记录。",
+    "importConfirm": "确认导入",
+    "importDone": "导入完成：新增 {inserted} 条，覆盖 {overwritten} 条，跳过已有 {skipped} 条。"
   },
   "share": {
     "title": "分享的浓度曲线",

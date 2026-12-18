@@ -95,6 +95,103 @@ async function deleteAccount(): Promise<void> {
     }
 }
 
+/* ————— Import ————— */
+
+const importFileInput = ref<HTMLInputElement | null>(null);
+const importPreview = ref<import('../utils/importData').ImportPreview | null>(null);
+const importPending = ref<{ json: import('../domain/records').HanaRecord[] | null; csv: Array<{ takenAt: number; payload: never }> | null } | null>(null);
+const importResult = ref<string | null>(null);
+
+/**
+ * Read the chosen file and analyze it, committing nothing. Import is the
+ * one operation that can flood a database with someone else's mistakes, so
+ * the preview is a real step, not a courtesy dialog.
+ */
+async function onImportFile(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    importResult.value = null;
+    try {
+        const text = await file.text();
+        const { analyzeImport } = await import('../utils/importData');
+        const analysis = analyzeImport(text);
+        importPreview.value = analysis.preview;
+        importPending.value = analysis.preview.validRows > 0
+            ? { json: analysis.jsonRecords, csv: analysis.csvRows as never }
+            : null;
+    } catch (err) {
+        importResult.value = err instanceof Error ? err.message : String(err);
+        importPreview.value = null;
+        importPending.value = null;
+    } finally {
+        // Reset the input so choosing the SAME file again still fires change.
+        input.value = '';
+    }
+}
+
+/**
+ * Commit the analyzed file. Merge semantics match sync's last-write-wins:
+ * a JSON record overwrites its local copy only when the import is newer,
+ * because import IS a sync from a file. CSV rows carry no ids and become
+ * fresh records — importing the same CSV twice duplicates it, which is why
+ * the preview says the row count out loud.
+ */
+async function confirmImport(): Promise<void> {
+    if (!importPending.value) return;
+    busy.value = true;
+    importResult.value = null;
+    try {
+        const { recordStore } = await import('../utils/db');
+        const { makeRecord } = await import('../domain/records');
+        const pending = importPending.value;
+        let inserted = 0;
+        let overwritten = 0;
+        let skippedExisting = 0;
+
+        if (pending.json) {
+            const writes = [];
+            for (const rec of pending.json) {
+                const existing = await recordStore.get(rec.id);
+                if (existing) {
+                    if ((existing.updatedAt ?? 0) >= (rec.updatedAt ?? 0)) {
+                        skippedExisting += 1;
+                        continue;
+                    }
+                    overwritten += 1;
+                } else {
+                    inserted += 1;
+                }
+                writes.push(rec);
+            }
+            if (writes.length) await recordStore.putMany(writes);
+        } else if (pending.csv) {
+            const writes = pending.csv.map((row) =>
+                makeRecord(
+                    importPreview.value?.format === 'csv-dose' ? 'dose'
+                        : importPreview.value?.format === 'csv-lab' ? 'lab' : 'journal',
+                    row.takenAt,
+                    row.payload,
+                ));
+            if (writes.length) await recordStore.putMany(writes as never);
+            inserted = writes.length;
+        }
+
+        importResult.value = t('account.importDone', { inserted, overwritten, skipped: skippedExisting });
+        importPreview.value = null;
+        importPending.value = null;
+    } catch (err) {
+        importResult.value = err instanceof Error ? err.message : String(err);
+    } finally {
+        busy.value = false;
+    }
+}
+
+function cancelImport(): void {
+    importPreview.value = null;
+    importPending.value = null;
+}
+
 const statusLabel = computed(() => {
     switch (sync.status.value) {
         case 'syncing': return t('account.syncing');
@@ -192,6 +289,44 @@ const lastSyncedLabel = computed(() => {
                 <UButton variant="outline" size="sm" @click="exportData('json')">JSON</UButton>
                 <UButton variant="outline" size="sm" @click="exportData('csv')">CSV</UButton>
             </div>
+        </section>
+
+        <!-- Import: the mirror of export, with the preview step because this
+             is the one operation that can flood the database. -->
+        <section class="flex flex-col gap-3 rounded-hana-card border border-hana-soft bg-hana-low p-5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <p class="text-sm">{{ t('account.importData') }}</p>
+                    <p class="mt-0.5 text-xs text-hana-muted">{{ t('account.importHint') }}</p>
+                </div>
+                <input ref="importFileInput" type="file" accept=".json,.csv" class="hidden" @change="onImportFile">
+                <UButton variant="outline" size="sm" :disabled="busy" @click="importFileInput?.click()">
+                    {{ t('account.importChoose') }}
+                </UButton>
+            </div>
+
+            <div v-if="importPreview" class="rounded-md border border-hana-soft bg-hana-bg p-3 text-sm">
+                <p>
+                    {{ t('account.importPreview', {
+                        format: importPreview.format,
+                        valid: importPreview.validRows,
+                        total: importPreview.totalRows,
+                    }) }}
+                </p>
+                <ul v-if="importPreview.problems.length" class="mt-1 list-disc pl-5 text-xs text-hana-muted">
+                    <li v-for="(problem, i) in importPreview.problems" :key="i">{{ problem }}</li>
+                </ul>
+                <p v-if="importPreview.format.startsWith('csv')" class="mt-1 text-xs text-hana-muted">
+                    {{ t('account.importCsvDupes') }}
+                </p>
+                <div class="mt-3 flex gap-2">
+                    <UButton size="sm" :disabled="!importPending || busy" @click="confirmImport">
+                        {{ t('account.importConfirm') }}
+                    </UButton>
+                    <UButton size="sm" variant="outline" @click="cancelImport">{{ t('common.cancel') }}</UButton>
+                </div>
+            </div>
+            <p v-if="importResult" class="text-xs text-hana-muted">{{ importResult }}</p>
         </section>
 
         <!-- Danger zone, signed in only. -->
