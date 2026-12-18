@@ -50,7 +50,7 @@ export default defineEventHandler(async (event) => {
             `SELECT id, password_hash, sealed, mode, expires_at, failed_attempts, locked_until
              FROM shares WHERE token_hash = ?`,
         )
-        .get<ShareRow>(shareTokenHash(token));
+        .get<ShareRow>(await shareTokenHash(token));
 
     if (!row) throw createError({ statusCode: 404, message: 'not found' });
     if (row.expires_at <= Date.now()) throw createError({ statusCode: 404, message: 'not found' });

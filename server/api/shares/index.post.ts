@@ -71,7 +71,7 @@ export default defineEventHandler(async (event) => {
         .run(
             await mintId(),
             user.id,
-            shareTokenHash(token),
+            await shareTokenHash(token),
             body.password ? await hashPassword(body.password) : null,
             JSON.stringify(sealed),
             typeof body.mode === 'string' ? body.mode : null,

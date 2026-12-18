@@ -16,15 +16,20 @@
  * must not open it. What a malformed shape means is a link that can never
  * decrypt, which is better refused at creation than discovered by a reader.
  */
-import { createHash, randomBytes } from 'node:crypto';
+import { b64urlEncode, b64urlDecode } from './b64';
 
-/** 32 bytes, base64url — long enough that guessing is not a threat model. */
+/** 32 bytes, base64url — long enough that guessing is not a threat model.
+    WebCrypto-only: a static node:crypto specifier here would be a runtime
+    bomb inside a real Worker, whatever unenv's build-time aliasing says. */
 export function mintShareToken(): string {
-    return randomBytes(32).toString('base64url');
+    return b64urlEncode(crypto.getRandomValues(new Uint8Array(32)));
 }
 
-export function shareTokenHash(token: string): string {
-    return createHash('sha256').update(token).digest('hex');
+/** SHA-256 hex of the token. Async because WebCrypto's digest is — both
+    call sites are already inside async handlers, so the conversion is free. */
+export async function shareTokenHash(token: string): Promise<string> {
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token) as BufferSource));
+    return Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 /** The longest a link may live, enforced server-side so no client exceeds it. */
@@ -38,10 +43,8 @@ const MAX_SEALED_CHARS = 2_000_000;
 
 function b64urlLength(value: string): number | null {
     if (!B64URL.test(value)) return null;
-    // Node decodes base64url through base64; the alphabets differ only in two
-    // characters already excluded from padding-less lengths here.
     try {
-        return Buffer.from(value, 'base64url').length;
+        return b64urlDecode(value).length;
     } catch {
         return null;
     }

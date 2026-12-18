@@ -19,11 +19,15 @@
  * it must never pretend it knows what the reminder says.
  */
 
-import { createECDH, createSign, generateKeyPairSync, randomBytes } from 'node:crypto';
 import type { Db } from '../db/index';
+import { b64urlEncode, b64urlDecode } from './b64';
 
-const b64url = (buf: Buffer | Uint8Array): string =>
-    Buffer.from(buf).toString('base64url');
+// NOTE on the crypto stack: this module is WebCrypto-only BY NECESSITY, not
+// preference — the earlier node:crypto version compiled locally because the
+// dev machine leaked @types/node into the resolution, failed CI's clean
+// install, and would have died inside a real Worker where unenv's crypto
+// shims are stubs. The module header's promise ("WebCrypto + fetch, same
+// code both runtimes") is now what the implementation actually does.
 
 interface VapidKeys { publicKey: string; privateKey: string }
 
@@ -43,16 +47,44 @@ export async function vapidKeys(db: Db): Promise<VapidKeys> {
             // the cost is one silent re-identity, the same as a fresh deploy.
         }
     }
-    const pair = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+    const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign']);
+    // The raw public key is the uncompressed 65-byte point; JWK `d` is the
+    // 32-byte private scalar — the two slices the JWT signer needs, in the
+    // form RFC 8292 actually transmits them.
+    const rawPublic = new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey));
+    const jwk = await crypto.subtle.exportKey('jwk', pair.privateKey) as { d?: string };
+    if (!jwk.d) throw new Error('WebCrypto refused to export the private scalar');
     const keys: VapidKeys = {
-        publicKey: b64url(pair.publicKey.export({ format: 'der', type: 'spki' }).subarray(-65)),
-        privateKey: b64url(pair.privateKey.export({ format: 'der', type: 'pkcs8' }).subarray(-32)),
+        publicKey: b64urlEncode(rawPublic),
+        privateKey: jwk.d,
     };
     await db.prepare('INSERT INTO server_kv (key, value) VALUES (?, ?)').run('vapid', JSON.stringify(keys));
     return keys;
 }
 
-function signVapidJwt(endpoint: string, keys: VapidKeys, subject: string): string {
+/** Import the stored private scalar as a sign-capable ECDSA key. The PKCS8
+    wrapper is a fixed DER prefix around the raw scalar — the same trick the
+    node version used, just spelled in bytes instead of hex strings. */
+function importVapidPrivate(privateScalarB64: string): Promise<CryptoKey> {
+    const scalar = b64urlDecode(privateScalarB64);
+    const pkcs8Prefix = new Uint8Array([
+        0x30, 0x41, 0x02, 0x01, 0x00, 0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48,
+        0xce, 0x3d, 0x02, 0x01, 0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03,
+        0x01, 0x07, 0x04, 0x27, 0x30, 0x25, 0x02, 0x01, 0x01, 0x04, 0x20,
+    ]);
+    const pkcs8 = new Uint8Array(pkcs8Prefix.length + scalar.length);
+    pkcs8.set(pkcs8Prefix, 0);
+    pkcs8.set(scalar, pkcs8Prefix.length);
+    return crypto.subtle.importKey(
+        'pkcs8',
+        pkcs8 as BufferSource,
+        { name: 'ECDSA', namedCurve: 'P-256' },
+        false,
+        ['sign'],
+    );
+}
+
+async function signVapidJwt(endpoint: string, keys: VapidKeys, subject: string): Promise<string> {
     // The endpoint arrives from a browser subscription, i.e. user input.
     let aud: string;
     try {
@@ -62,22 +94,18 @@ function signVapidJwt(endpoint: string, keys: VapidKeys, subject: string): strin
         // the single send (not the scan) is the correct blast radius.
         throw new Error('unparseable push endpoint');
     }
-    const header = b64url(Buffer.from(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
+    const header = b64urlEncode(te.encode(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
     const now = Math.floor(Date.now() / 1000);
     // exp must be within 24h per RFC 8292; 12h leaves clock-skew room both ways.
-    const payload = b64url(Buffer.from(JSON.stringify({ aud, exp: now + 43200, sub: subject })));
+    const payload = b64urlEncode(te.encode(JSON.stringify({ aud, exp: now + 43200, sub: subject })));
     const data = `${header}.${payload}`;
-    const keyObj = Buffer.concat([
-        // Reconstruct a SEC1 PKCS8 wrapper around the raw 32-byte scalar:
-        // the fixed prefix is the DER encoding of the P-256 private-key
-        // structure down to the key octets.
-        Buffer.from('3041020100301306072a8648ce3d020106082a8648ce3d030107042730250201010420', 'hex'),
-        Buffer.from(keys.privateKey, 'base64url'),
-    ]);
-    const sig = createSign('SHA256')
-        .update(data)
-        .sign({ key: keyObj, format: 'der', type: 'pkcs8', dsaEncoding: 'ieee-p1363' });
-    return `${data}.${b64url(sig)}`;
+    const key = await importVapidPrivate(keys.privateKey);
+    const sig = new Uint8Array(await crypto.subtle.sign(
+        { name: 'ECDSA', hash: 'SHA-256' },
+        key,
+        te.encode(data) as BufferSource,
+    ));
+    return `${data}.${b64urlEncode(sig)}`;
 }
 
 async function hkdf(ikm: Uint8Array, salt: Uint8Array, info: Uint8Array, length: number): Promise<Uint8Array> {
@@ -108,21 +136,26 @@ const te = new TextEncoder();
 async function encryptPayload(p256dhB64: string, authB64: string, payload: Uint8Array): Promise<{
     body: Uint8Array; serverPublicKey: Uint8Array; salt: Uint8Array;
 }> {
-    const uaPublic = Buffer.from(p256dhB64, 'base64url');
-    const auth = new Uint8Array(Buffer.from(authB64, 'base64url'));
+    const uaPublic = b64urlDecode(p256dhB64);
+    const auth = b64urlDecode(authB64);
 
-    const ecdh = createECDH('prime256v1');
-    ecdh.generateKeys();
-    const asPublicCompressed = ecdh.getPublicKey();
-    const asPublic = ecdh.getPublicKey(null, 'uncompressed');
-    const shared = ecdh.computeSecret(uaPublic);
+    // Ephemeral ECDH against the subscription's public key. WebCrypto derives
+    // the raw shared secret as bits — exactly what node's computeSecret gave.
+    const asPair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+    const uaKey = await crypto.subtle.importKey('raw', uaPublic as BufferSource, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+    const shared = new Uint8Array(await crypto.subtle.deriveBits(
+        { name: 'ECDH', public: uaKey },
+        asPair.privateKey,
+        256,
+    ));
+    const asPublic = new Uint8Array(await crypto.subtle.exportKey('raw', asPair.publicKey));
 
     // key_info = "WebPush: info" || 0x00 || ua_public || as_public — the
     // label binds the ECDH output to this exact key pair and purpose.
-    const keyInfo = concat(te.encode('WebPush: info'), new Uint8Array([0]), new Uint8Array(uaPublic), new Uint8Array(asPublic));
-    const ikm = await hkdf(new Uint8Array(shared), auth, keyInfo, 32);
+    const keyInfo = concat(te.encode('WebPush: info'), new Uint8Array([0]), uaPublic, asPublic);
+    const ikm = await hkdf(shared, auth, keyInfo, 32);
 
-    const salt = new Uint8Array(randomBytes(16));
+    const salt = crypto.getRandomValues(new Uint8Array(16));
     const prk = await hkdf(ikm, salt, te.encode('Content-Encoding: auth\0'), 32);
     const cek = await hkdf(prk, new Uint8Array(0), te.encode('Content-Encoding: aes128gcm\0'), 16);
     const nonce = await hkdf(prk, new Uint8Array(0), te.encode('Content-Encoding: nonce\0'), 12);
@@ -132,8 +165,7 @@ async function encryptPayload(p256dhB64: string, authB64: string, payload: Uint8
     const key = await crypto.subtle.importKey('raw', cek as BufferSource, 'AES-GCM', false, ['encrypt']);
     const encrypted = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce as BufferSource }, key, padded as BufferSource));
 
-    void asPublicCompressed;
-    return { body: encrypted, serverPublicKey: new Uint8Array(asPublic), salt };
+    return { body: encrypted, serverPublicKey: asPublic, salt };
 }
 
 export interface PushResult {
@@ -193,7 +225,7 @@ export async function sendPing(
         const headerBlock = concat(salt, rs, new Uint8Array([serverPublicKey.length]), serverPublicKey);
         const fullBody = concat(headerBlock, body);
 
-        const jwt = signVapidJwt(sub.endpoint, keys, subject);
+        const jwt = await signVapidJwt(sub.endpoint, keys, subject);
         // pi-lens-ignore: ssrf-outbound-url
         const res = await fetch(sub.endpoint, {
             method: 'POST',
