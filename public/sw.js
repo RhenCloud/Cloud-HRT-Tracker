@@ -104,43 +104,75 @@ function timesOfDay(plan) {
     return [{ hour: plan.firstHour, minute: plan.firstMinute }].concat(plan.doseTimes || []);
 }
 
+/**
+ * Verbatim port of app/domain/planSchedule.ts dueInstantsIn — NOT a
+ * distillation. An earlier version of this file reimplemented the cadences
+ * and diverged in three ways that each silently broke notifications:
+ * the wrong field name (plan.cadence — the real one is plan.mode, so NO
+ * branch ever fired and the push path never notified anything), epoch-step
+ * day arithmetic instead of local-day enumeration, and no anchoring margin.
+ * A medication reminder that fires at the wrong wall-clock time is worse
+ * than none, so fidelity to the main thread is a correctness requirement,
+ * pinned by tests/sw-parity.test.ts. When planSchedule.ts changes, this
+ * function must change with it.
+ */
 function dueInstantsIn(plan, tz, fromMs, toMs) {
     var out = [];
     if (!plan.enabled || toMs <= fromMs) return out;
-    var anchor = plan.anchorDate ? parseCalendarDate(plan.anchorDate) : null;
 
-    if (plan.cadence === 'times') {
-        var start = datePartsIn(tz, fromMs - 86400000);
-        var end = datePartsIn(tz, toMs);
-        var cursor = Date.UTC(start.year, start.month - 1, start.day);
-        var endCursor = Date.UTC(end.year, end.month - 1, end.day);
-        while (cursor <= endCursor) {
-            var d = new Date(cursor);
-            var y = d.getUTCFullYear(), mo = d.getUTCMonth() + 1, dy = d.getUTCDate();
-            timesOfDay(plan).forEach(function (t) {
-                var ms = wallClockToEpoch(tz, y, mo, dy, t.hour, t.minute);
-                if (ms >= fromMs && ms < toMs) out.push(ms);
-            });
-            cursor += 86400000;
+    if (plan.mode === 'hours') {
+        var interval = (plan.intervalHours || 0) * 3600000;
+        if (interval <= 0) return out;
+        var anchorParts = plan.anchorDate ? parseCalendarDate(plan.anchorDate) : null;
+        var base;
+        if (anchorParts) {
+            base = wallClockToEpoch(tz, anchorParts.year, anchorParts.month, anchorParts.day, plan.firstHour, plan.firstMinute);
+        } else {
+            var fd = datePartsIn(tz, fromMs);
+            base = wallClockToEpoch(tz, fd.year, fd.month, fd.day, plan.firstHour, plan.firstMinute);
         }
-    } else if (plan.cadence === 'hours' && plan.intervalHours) {
-        var ref = anchor
-            ? wallClockToEpoch(tz, anchor.year, anchor.month, anchor.day, plan.firstHour, plan.firstMinute)
-            : wallClockToEpoch(tz, datePartsIn(tz, fromMs).year, datePartsIn(tz, fromMs).month, datePartsIn(tz, fromMs).day, plan.firstHour, plan.firstMinute);
-        var step = plan.intervalHours * 3600000;
-        var first = ref + Math.floor((fromMs - ref) / step) * step;
-        for (var t2 = first; t2 < toMs; t2 += step) {
-            if (t2 >= fromMs) out.push(t2);
+        var t = base;
+        if (t > fromMs) {
+            t -= Math.ceil((t - fromMs) / interval) * interval;
+        } else {
+            t += Math.floor((fromMs - t) / interval) * interval;
         }
-    } else if (plan.cadence === 'days' && anchor && plan.everyDays) {
-        var anchorMs = wallClockToEpoch(tz, anchor.year, anchor.month, anchor.day, plan.firstHour, plan.firstMinute);
-        var stepDays = plan.everyDays * 86400000;
-        var firstD = anchorMs + Math.floor((fromMs - anchorMs) / stepDays) * stepDays;
-        for (var t3 = firstD; t3 < toMs; t3 += stepDays) {
-            if (t3 >= fromMs) out.push(t3);
+        for (; t < toMs; t += interval) {
+            if (t >= fromMs) out.push(t);
+        }
+        return out;
+    }
+
+    // Day-cadence modes enumerate local days in the window, with margin on
+    // both ends for timezone offset so no boundary instant is missed.
+    var startParts = datePartsIn(tz, fromMs - 86400000);
+    var endParts = datePartsIn(tz, toMs + 86400000);
+    var startDay = Date.UTC(startParts.year, startParts.month - 1, startParts.day);
+    var endDay = Date.UTC(endParts.year, endParts.month - 1, endParts.day);
+
+    for (var dayMs = startDay; dayMs <= endDay; dayMs += 86400000) {
+        var probe = new Date(dayMs + 43200000); // noon UTC — inside the intended day everywhere
+        var parts = datePartsIn(tz, probe.getTime());
+
+        if (plan.mode === 'days') {
+            var every = plan.everyDays || 0;
+            var anchor = plan.anchorDate ? parseCalendarDate(plan.anchorDate) : null;
+            if (every <= 0 || !anchor) continue;
+            var anchorUtc = Date.UTC(anchor.year, anchor.month - 1, anchor.day);
+            var todayUtc = Date.UTC(parts.year, parts.month - 1, parts.day);
+            var daysSince = Math.round((todayUtc - anchorUtc) / 86400000);
+            if (daysSince < 0 || daysSince % every !== 0) continue;
+        }
+
+        var times = plan.mode === 'times'
+            ? timesOfDay(plan)
+            : [{ hour: plan.firstHour, minute: plan.firstMinute }];
+        for (var ti = 0; ti < times.length; ti++) {
+            var instant = wallClockToEpoch(tz, parts.year, parts.month, parts.day, times[ti].hour, times[ti].minute);
+            if (instant >= fromMs && instant < toMs) out.push(instant);
         }
     }
-    return out.sort();
+    return out.sort(function (a, b) { return a - b; });
 }
 
 /**
@@ -171,10 +203,35 @@ self.addEventListener('push', function (event) {
     event.waitUntil(handlePush());
 });
 
+/**
+ * Notification copy in the user's language. The worker cannot use the i18n
+ * bundle, so the main thread persists its current locale into syncMeta on
+ * every change; the fallback chain ends at the browser language, which is
+ * right for a device whose app was never opened.
+ */
+async function readLocale(db) {
+    try {
+        var v = await new Promise(function (resolve, reject) {
+            var t = db.transaction('syncMeta', 'readonly');
+            var req = t.objectStore('syncMeta').get('locale');
+            req.onsuccess = function () { resolve(req.result); };
+            req.onerror = function () { reject(req.error); };
+        });
+        if (v === 'zh-CN' || v === 'en') return v;
+    } catch { /* fall through to the browser language */ }
+    return (self.navigator.language || '').indexOf('zh') === 0 ? 'zh-CN' : 'en';
+}
+
+var COPY = {
+    'zh-CN': { title: '该用药了', dueAt: '应于', fallback: '打开应用查看详情' },
+    en: { title: 'Time for your dose', dueAt: 'due at', fallback: 'Open the app for details' },
+};
+
 async function handlePush() {
     var nowMs = Date.now();
     try {
         var db = await openDb();
+        var copy = COPY[await readLocale(db)] || COPY.en;
         var all = await idbGetAll(db, STORE);
         var plans = all.filter(function (r) { return r.category === 'plan' && r.payload; });
         var doses = all.filter(function (r) { return r.category === 'dose'; });
@@ -192,30 +249,30 @@ async function handlePush() {
             try {
                 if (await idbHas(db, 'syncMeta', ledgerKey)) continue;
                 await idbPut(db, 'syncMeta', ledgerKey, nowMs);
-            } catch (e) { /* ledger failure must not suppress the reminder */ }
+            } catch { /* ledger failure must not suppress the reminder */ }
 
-            var title = '该用药了';
             var time = new Date(instant);
             var hh = String(time.getHours()).padStart(2, '0');
             var mm = String(time.getMinutes()).padStart(2, '0');
-            var body = plan.payload.doseMG + ' mg · ' + plan.payload.ester + '（应于 ' + hh + ':' + mm + '）';
-            await self.registration.showNotification(title, {
+            var body = plan.payload.doseMG + ' mg · ' + plan.payload.ester + ' (' + copy.dueAt + ' ' + hh + ':' + mm + ')';
+            await self.registration.showNotification(copy.title, {
                 body: body,
                 tag: 'hana-' + plan.id + '-' + instant,
                 renotify: false,
                 data: { url: '/' },
             });
         }
-    } catch (e) {
+    } catch {
         // Total failure (corrupt db, locked store) still deserves a generic
         // nudge — the alternative is silence about a dose the user owes.
         try {
-            await self.registration.showNotification('该用药了', {
-                body: '打开应用查看详情',
+            var copy2 = COPY[(self.navigator.language || '').indexOf('zh') === 0 ? 'zh-CN' : 'en'];
+            await self.registration.showNotification(copy2.title, {
+                body: copy2.fallback,
                 tag: 'hana-generic',
                 data: { url: '/' },
             });
-        } catch (e2) { /* nothing left to do */ }
+        } catch { /* nothing left to do */ }
     }
 }
 

@@ -34,6 +34,15 @@ if (import.meta.client) {
         tickTimer = setTimeout(() => void syncTicks(), 2000);
     }, { deep: false });
 
+    // The service worker cannot read the i18n bundle — it learns the user's
+    // language only from this persisted echo. Written on every change
+    // because a user who switches languages expects the NEXT notification
+    // to follow, not eventually most of them.
+    const { locale } = useI18n();
+    watch(locale, (v) => {
+        void syncBookkeeping.setMeta('locale', v).catch(() => undefined);
+    }, { immediate: true });
+
     onMounted(() => {
         void navigator.serviceWorker?.register('/sw.js').catch(() => undefined);
         navigator.serviceWorker?.addEventListener('message', (event) => {
@@ -41,6 +50,21 @@ if (import.meta.client) {
                 void usePush().subscribe();
             }
         });
+
+        // Second-device reconciliation: pushEnabled syncs across devices,
+        // but the actual browser subscription does not and cannot — it is
+        // a property of THIS browser. A device that pulled pushEnabled=true
+        // from another device's settings must still subscribe itself.
+        // Silent subscription is only possible when the notification
+        // permission is already granted; a 'default' device surfaces the
+        // toggle on its settings page instead, because an unprompted
+        // permission dialog is exactly what browsers punish.
+        if (settings.value.pushEnabled && 'Notification' in window
+            && Notification.permission === 'granted') {
+            void usePush().isSubscribed().then((yes) => {
+                if (!yes) void usePush().subscribe();
+            });
+        }
     });
 }
 
