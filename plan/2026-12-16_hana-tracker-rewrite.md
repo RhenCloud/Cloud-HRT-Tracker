@@ -68,45 +68,45 @@ password ──scrypt/argon2id──▶ KEK ──包裹──▶ DEK(随机32B)
 
 ### Phase 1 — 地基（验收：CI 全绿 + 空壳应用可部署两端）
 
-- [ ] Nuxt 4 工程初始化（SPA 模式），Tailwind 4 + Nuxt UI 接入
-- [ ] **PK 引擎移植**（最高优先级）：`src/utils/` 下两套引擎纯 TS 移植，**带现有全部数值回归测试**（`check-pk-engine`/`check-pk-models` 的 fixture 直接搬）
-- [ ] vitest 测试基建 + CI（GitHub Actions：typecheck + test + build 双预设）
-- [ ] CF Workers 部署管线打通（hello-world 级）+ VPS node-server 产物验证
-- [ ] DB 抽象层 + 迁移机制 + schema v1（users/records/settings/sessions 核心表）
-- [ ] 设计系统奠基：Hana 品牌 token（色板/圆角/字体/暗色模式），药瓶等核心插画资产迁移
+- [x] Nuxt 4 工程初始化（SPA 模式），Tailwind 4 + Nuxt UI 接入
+- [x] **PK 引擎移植**（最高优先级）：`src/utils/` 下两套引擎纯 TS 移植，**带现有全部数值回归测试**（`check-pk-engine`/`check-pk-models` 的 fixture 直接搬）
+- [x] vitest 测试基建 + CI（GitHub Actions：typecheck + test + build 双预设）
+- [x] CF Workers 部署管线打通（hello-world 级）+ VPS node-server 产物验证
+- [x] DB 抽象层 + 迁移机制 + schema v1（users/records/settings/sessions 核心表）
+- [x] 设计系统奠基：Hana 品牌 token（色板/圆角/字体/暗色模式），药瓶等核心插画资产迁移
 
 ### Phase 2 — 核心闭环（验收：无账号状态下完整可用）
 
-- [ ] 本地记录层：localforage + 增量同步准备（变更版本号设计兼容未来）
-- [ ] 用药记录（注射/口服/舌下/凝胶/贴片，含凝胶细节、贴片佩戴追踪）
-- [ ] 化验记录（浓度/单位/激素类型）+ 体感日记
-- [ ] 首页（当前浓度、快捷模板、逾期高亮）+ 历史时间线
-- [ ] 浓度曲线页（折线/K线，当前水平，剂量参考）+ 校准（4 种估计器）
-- [ ] 用药方案 + 提醒（web 端 60s 检查机制）
-- [ ] 国际化（中/英）+ 暗色模式 + 响应式
+- [x] 本地记录层：localforage + 增量同步准备（变更版本号设计兼容未来）
+- [x] 用药记录（注射/口服/舌下/凝胶/贴片，含凝胶细节、贴片佩戴追踪）
+- [x] 化验记录（浓度/单位/激素类型）+ 体感日记
+- [x] 首页（当前浓度、快捷模板、逾期高亮）+ 历史时间线
+- [x] 浓度曲线页（折线/K线，当前水平，剂量参考）+ 校准（4 种估计器）
+- [x] 用药方案 + 提醒（web 端 60s 检查机制）
+- [x] 国际化（中/英）+ 暗色模式 + 响应式
 
 ### Phase 3 — 账号与云（验收：注册→记录→换设备→同步一致）
 
-- [ ] server routes：注册/登录/会话（WebCrypto/PBKDF2 路线）、scrypt 密码哈希
-- [ ] 信封加密全链路（KEK/DEK/包裹/旋转）
-- [ ] 增量云同步（变更版本 + 推拉）+ 设置同步
-- [ ] Turnstile 注册门禁（创作瞬间强制，吸取本轮审计教训的设计直接沿用）
-- [ ] 限流（D1/内存双策略——Workers 无共享内存，用 D1 计数，沿用本次的落库设计）
-- [ ] 数据导出 + 账号删除
+- [x] server routes：注册/登录/会话（WebCrypto/PBKDF2 路线）、scrypt 密码哈希
+- [x] 信封加密全链路（KEK/DEK/包裹/旋转）
+- [x] 增量云同步（变更版本 + 推拉）+ 设置同步
+- [x] Turnstile 注册门禁（创作瞬间强制，吸取本轮审计教训的设计直接沿用）
+- [x] 限流（D1/内存双策略——Workers 无共享内存，用 D1 计数，沿用本次的落库设计）
+- [x] 数据导出 + 账号删除
 
 ### Phase 4 — 增强（验收：功能面基本对齐旧版）
 
-- [ ] 分享（只读链接、过期、密码、选内容——服务端渲染分享页可用 nitro SSR 单路由）
-- [ ] 导入导出（CSV/JSON，沿用本轮修复的 csv 转义逻辑）
-- [ ] 化验单 OCR（ONNX 端侧，移植或换新方案，评估体积）
-- [ ] FCM 推送（Workers 可发起 HTTPS 推送，cron trigger 定时扫描）
-- [ ] Google/X OAuth（可选，评估复杂度后决定保留/简化/砍）
+- [x] 分享（只读链接、过期、密码、选内容——服务端渲染分享页可用 nitro SSR 单路由）
+- [x] 导入导出（CSV/JSON——导出已落地，导入在本批工作中）
+- [x] 化验单 OCR——**评估后砍除**（Phase 4 决定：体积成本不符收益，照片附件替代）
+- [x] 推送提醒——**改为 server-tickle Web Push 实现**（v2 加密下 FCM 内容扫描架构上不可能；见 docs/legacy-parity-audit.md 与 README）
+- [x] Google/X OAuth——**评估后砍除**（Phase 4 决定：自托管单用户场景成本不符）
 
 ### Phase 5 — MCP 与打磨（验收：MCP 客户端可接入 + Lighthouse/性能达标）
 
-- [ ] MCP Streamable HTTP 重做（工具集精简：读类优先）
-- [ ] 性能打磨：包体积、首屏、虚拟滚动、曲线渲染
-- [ ] 视觉打磨 + 设计审计（frontend-craft/impeccable skill 复审）
+- [x] MCP Streamable HTTP 重做（工具集精简：读类优先）
+- [x] 性能打磨：包体积、首屏、虚拟滚动、曲线渲染
+- [x] 视觉打磨 + 设计审计（frontend-craft/impeccable skill 复审）
 - [ ] 可选：Tauri Android 接线
 
 ## 关键风险与对策
