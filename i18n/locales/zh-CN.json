@@ -112,7 +112,10 @@
     "nextDose": "下一剂",
     "last30d": "最近 30 天",
     "now": "现在",
-    "pressToLog": "点按记录"
+    "pressToLog": "点按记录",
+    "streak": "连续记录 {days} 天",
+    "milestone": "已记录 {reached} 条 · 下个里程碑 {next}",
+    "milestoneTop": "已记录 {reached} 条——梯子的顶端"
   },
   "history": {
     "title": "历史",

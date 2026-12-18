@@ -10,10 +10,11 @@
  * sparkline beside it, answering "how much" and "which way" together.
  */
 import { planStatus, type PlanStatus } from '../domain/planSchedule';
+import { computeStreak, computeMilestone } from '../domain/milestones';
 import type { CurvePoint } from '../domain/candles';
 
 const { t } = useI18n();
-const { doses, plans, templates, settings, addDose } = useRecords();
+const { doses, labs, journals, plans, templates, settings, addDose } = useRecords();
 const { currentE2, e2At } = useSimulation();
 
 const doseFormOpen = ref(false);
@@ -32,6 +33,23 @@ onUnmounted(() => {
 });
 
 const tz = computed(() => settings.value.timezone);
+
+/* — Streak & milestone —
+   Quiet encouragement, derived not stored: a streak is a fact ABOUT the
+   data, and stored derived facts are how they go stale. Any record counts
+   toward the streak, because the habit being reinforced is engaging with
+   tracking itself, not any one kind of entry. */
+const streak = computed(() => {
+    const times = [
+        ...doses.value.map((r) => r.takenAt * 3600000),
+        ...labs.value.map((r) => r.takenAt * 3600000),
+        ...journals.value.map((r) => r.takenAt * 3600000),
+    ];
+    return computeStreak(times, nowMs.value);
+});
+
+const milestone = computed(() =>
+    computeMilestone(doses.value.length + labs.value.length + journals.value.length));
 
 /** Plan statuses, most urgent first: overdue, then due, then upcoming. */
 const statuses = computed<PlanStatus[]>(() => {
@@ -129,6 +147,26 @@ const sparkPoints = computed<CurvePoint[]>(() => {
                 </div>
             </div>
             <p v-else class="text-sm text-hana-soft">{{ t('home.noRecords') }}</p>
+
+            <!-- Quiet encouragement: visible when earned, invisible when not.
+                 A streak under two days is noise, so the strip waits for the
+                 second day before it says anything at all. -->
+            <div
+                v-if="streak.days >= 2 || (milestone && milestone.total >= 10)"
+                class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-hana-muted"
+            >
+                <span v-if="streak.days >= 2">
+                    {{ t('home.streak', { days: streak.days }) }}
+                </span>
+                <span v-if="milestone && milestone.total >= 10">
+                    <template v-if="milestone.next">
+                        {{ t('home.milestone', { reached: milestone.reached, next: milestone.next }) }}
+                    </template>
+                    <template v-else>
+                        {{ t('home.milestoneTop', { reached: milestone.reached }) }}
+                    </template>
+                </span>
+            </div>
         </section>
 
         <!-- Plan obligations. -->

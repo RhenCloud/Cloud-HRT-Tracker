@@ -112,7 +112,10 @@
     "nextDose": "Next dose",
     "last30d": "Last 30 days",
     "now": "Now",
-    "pressToLog": "Tap to log"
+    "pressToLog": "Tap to log",
+    "streak": "{days}-day streak",
+    "milestone": "{reached} records logged · next milestone {next}",
+    "milestoneTop": "{reached} records logged — top of the ladder"
   },
   "history": {
     "title": "History",
